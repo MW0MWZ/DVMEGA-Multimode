@@ -7,7 +7,14 @@ the board's ATmega328P and ADF7021 and speaks MMDVM protocol 1 over UART.
 The scope is UHF simplex digital voice. See [what was left out and how
 we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 
-**Current status.** A single bench build received live RF calls in all six
+**Stable five-mode release.** [Download the five-mode HEX and its SHA-256 checksum](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-stable).
+It supports D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800.
+Disable M17 and M17 networking in the host configuration when using this image.
+The five retained modes were exercised on hardware during development.
+The exact five-mode HEX passed build, protocol and AVR simulation checks.
+An on-board flash and over-the-air test of this exact HEX are pending.
+
+**Six-mode development build.** A single bench build received live RF calls in all six
 modes through the host. The standard MMDVMHost image was subsequently
 flashed and read back on the same board. WPSD was the host used for
 physical validation, including startup with all six modes and gateways. The table below
@@ -45,15 +52,17 @@ package different reset wrappers and flash tools.
 
 ## Firmware images
 
-[Download the pre-release HEX files and checksums](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-host).
+[Download the six-mode pre-release HEX files and checksums](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-host).
 
 | Image | Flash | Static SRAM | Behavior |
 |---|---:|---:|---|
+| [Five-mode stable host HEX](artifacts/dvmega-hr3.27-mm-five-mode-host.hex) | 26,066 B | 1,791 B | Standard MMDVMHost control for five modes. The firmware excludes M17. |
 | [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | 27,678 B | 1,791 B | Standard MMDVMHost mode selection, scanning and transmit. Uses ordinary modem commands with no bench arm, fixed burst duration or per-burst frame cap. |
 | [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | 28,092 B | 1,800 B | Archived six-mode diagnostic with a private transmit arm and a 3.1-second RF burst cap. |
 
-Both are application-only HEX files for the original single-band UHF
-board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
+All three are application-only HEX files for the original single-band UHF
+board. The five-mode image ends at `0x65D1`, leaving 3,480 bytes before
+the end of the verified stock application range. The six-mode host image ends at `0x6C1D`, 1,868 bytes below the end of the
 stock application range previously written and verified on the board.
 The bootloader did not expose the fuses. The configured host timeout, normal
 end-of-stream handling, queue flow control, and host and RF edge
@@ -209,6 +218,10 @@ Use AVR-GCC 7.3.0 and its accompanying AVR binutils. With the Arduino AVR
 toolchain in `PATH`:
 
 ```sh
+make -C firmware five-mode-host
+cmp firmware/five-mode-host.hex artifacts/dvmega-hr3.27-mm-five-mode-host.hex
+make -C firmware five-mode-integration-native
+
 make -C firmware multimode-host
 cmp firmware/multimode-host.hex artifacts/dvmega-hr3.27-mm-multimode-host.hex
 

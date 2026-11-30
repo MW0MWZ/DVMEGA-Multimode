@@ -23,10 +23,12 @@ constexpr bool stockDMRProfile=true;
 #else
 constexpr bool stockDMRProfile=false;
 #endif
+#ifndef DISABLE_M17
 #if defined(M17_LIVE_BENCH) || defined(MULTIMODE_BENCH) || defined(MULTIMODE_HOST)
 constexpr bool m17InvertTX=false;
 #else
 constexpr bool m17InvertTX=true;
+#endif
 #endif
 static const Profile profiles[] PROGMEM={
 #if defined(DSTAR_LIVE_BENCH) || defined(STOCK_DMR_RF_PROFILE)
@@ -43,7 +45,9 @@ static const Profile profiles[] PROGMEM={
 #endif
  profile(0x2A4C80D3,394,6,47,22,false,false,false), // P25: apply TXInvert in the ISR
  profile(0x2A4CC113,295,7,26,13,false,false,false), // NXDN: apply TXInvert in the ISR
+#ifndef DISABLE_M17
  profile(0x2A4CC093,590,7,59,28,true,false,m17InvertTX), // M17
+#endif
  profile(0x2A4C80D3,393,20,38,16,true,false,false) // YSF Narrow: apply TXInvert in the ISR
 };
 static __attribute__((noinline)) bool planImpl(uint8_t mode,uint32_t hz,bool lowYSF,uint32_t* out,const uint32_t* expected){
@@ -53,8 +57,13 @@ static __attribute__((noinline)) bool planImpl(uint8_t mode,uint32_t hz,bool low
 #elif defined(P25_NXDN_M17_RX_DIAGNOSTIC)
  if(mode!=2&&mode!=4&&mode!=5&&mode!=7)return false;
 #endif
+#ifdef DISABLE_M17
+ if(hz<420000000UL||hz>450000000UL||mode<1||mode>5)return false;
+ uint8_t i=mode==3&&lowYSF?5:mode-1;
+#else
  if(hz<420000000UL||hz>450000000UL||!((mode>=1&&mode<=5)||mode==7))return false;
  uint8_t i=mode==7?5:mode==3&&lowYSF?6:mode-1;
+#endif
  Profile p;
 #ifdef __AVR__
  memcpy_P(&p,&profiles[i],sizeof p);

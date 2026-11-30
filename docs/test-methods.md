@@ -198,3 +198,34 @@ status endpoint no longer showed M17 TX and rendered a D-STAR TX status
 during the check. Installation backed up the original PHP file and
 required no modem service restart. A WPSD update can replace this
 local dashboard patch.
+
+## Five-mode stable image
+
+The stable host target builds from the standard six-mode host source and
+uses the same RF profiles and normal MMDVMHost transmit controls for
+D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800. It omits the
+M17 encoder, decoder and RF profile. MMDVM protocol 1 retains its status
+layout and reports zero M17 capabilities and credits. A configuration
+packet that lists M17 alongside the supported modes still enables the
+supported modes when its requested initial mode is idle or supported.
+Explicit mode 7 requests and M17 transmit frames are rejected.
+
+- Native ASan/UBSan integration exercised host transmission, backpressure
+  and return to idle, all five scan slots, timer rollover, NXDN receive
+  framing and rejection of M17 mode requests and frames.
+- The compiled AVR image reported protocol 1 and capability byte
+  `0x1F` in simavr. It rejected M17 link setup, stream, packet and
+  end-of-transmission commands without a TX latch. For each retained
+  mode, including both YSF deviation profiles, simulated TX/RX wrote
+  the same ADF7021 register sequence as the six-mode host image and
+  ended with PA off. Simulated register writes do not measure RF output.
+- Valid Intel HEX records cover `0x0000–0x65D1` with 26,066 application
+  bytes. This is 3,480 bytes inside the verified stock application
+  limit. Static SRAM usage is 1,791 bytes. Both six-mode HEX files
+  still rebuild byte for byte.
+
+The physical results above came from the named bench or six-mode host
+builds. This exact five-mode HEX has yet to be flashed or tested over the
+air. WPSD was used in the hardware tests. Pi-Star and Pi-Star OS with
+Pi-Star MCP are intended MMDVMHost environments and are pending hardware
+validation. [Verified stock recovery](recovery.md)

@@ -28,7 +28,12 @@ constexpr uint8_t benchMode=TX_BENCH_MODE;
 #else
 constexpr uint8_t benchMode=0;
 #endif
-constexpr bool buildsMode(uint8_t m){return !benchMode||benchMode==m;}
+#ifdef DISABLE_M17
+constexpr bool includeM17=false;
+#else
+constexpr bool includeM17=true;
+#endif
+constexpr bool buildsMode(uint8_t m){return (includeM17||m!=7)&&(!benchMode||benchMode==m);}
 #define MAX2(a,b) ((a)>(b)?(a):(b))
 #define MAX6(a,b,c,d,e,f) MAX2(MAX2(MAX2(a,b),MAX2(c,d)),MAX2(e,f))
 constexpr size_t rs=MAX6(sizeof(CDStarRX),sizeof(CDMRDMORX),sizeof(CYSFRX),sizeof(CP25RX),sizeof(CNXDNRX),sizeof(CM17RX));
@@ -93,7 +98,7 @@ DATA(writeDStarHeader,0x10) DATA(writeDStarData,0x11) DATA(writeYSFData,0x20) DA
 #define LOST(name,cmd) void TestSerial::name(){emit(cmd,nullptr,0);}
 LOST(writeDStarLost,0x12) LOST(writeDStarEOT,0x13) LOST(writeYSFLost,0x21) LOST(writeP25Lost,0x32) LOST(writeNXDNLost,0x41) LOST(writeM17EOT,0x49) LOST(writeM17Lost,0x48)
 void TestSerial::writeDMRData(bool slot2,const uint8_t* p,uint8_t n){emit(slot2?0x1a:0x18,p,n);} void TestSerial::writeDMRLost(bool slot2){emit(slot2?0x1b:0x19,nullptr,0);}
-static uint8_t mask(uint8_t m){return (m>=1&&m<=5)?uint8_t(1U<<(m-1)):(m==7?0x40:0);}
+static uint8_t mask(uint8_t m){return (m>=1&&m<=5)?uint8_t(1U<<(m-1)):(includeM17&&m==7?0x40:0);}
 static bool allowed(uint8_t m,uint8_t e){return m==0||(mask(m)&e)!=0;}
 static bool pending(){
 #ifdef RX_ONLY_LAB
@@ -123,7 +128,7 @@ bool modemInvertTX(){return invertTX;}
 uint8_t modemTxLevel(){return mode==7?txLevels[5]:(mode>=1&&mode<=5?txLevels[mode-1]:0);}
 uint8_t modemRFPower(){return rfPower;}
 bool modemScanSelect(uint8_t m){if(!modemCanScan()||!m||!allowed(m,enabled))return false;select(m);scanning=true;return true;}
-void modemRxReset(){bool was=scanning;uint8_t m=mode; if(!pending()&&!m_tx){if(decoded){switch(m){case 1:serial.writeDStarLost();break;case 2:serial.writeDMRLost(true);break;case 3:serial.writeYSFLost();break;case 4:serial.writeP25Lost();break;case 5:serial.writeNXDNLost();break;case 7:serial.writeM17Lost();break;}}select(m);scanning=was;}}
+void modemRxReset(){bool was=scanning;uint8_t m=mode; if(!pending()&&!m_tx){if(decoded){switch(m){case 1:serial.writeDStarLost();break;case 2:serial.writeDMRLost(true);break;case 3:serial.writeYSFLost();break;case 4:serial.writeP25Lost();break;case 5:serial.writeNXDNLost();break;case 7:if(includeM17)serial.writeM17Lost();break;}}select(m);scanning=was;}}
 void modemTick(){
 #ifndef RX_ONLY_LAB
  switch(mode){case 1:if(buildsMode(1))T(CDStarTX).process();break;case 2:if(buildsMode(2))T(CDMRDMOTX).process();break;case 3:if(buildsMode(3))T(CYSFTX).process();break;case 4:if(buildsMode(4))T(CP25TX).process();break;case 5:if(buildsMode(5))T(CNXDNTX).process();break;case 7:if(buildsMode(7))T(CM17TX).process();break;}if(!pending()
@@ -145,7 +150,7 @@ if(!transportAccepting())return 0;
 #endif
 if(!(enabled&mask(m))||!configured||!freqSet)return 0;
 if(modemHostMode()!=0&&mode!=m)return 0;
-if(modemHostMode()==0){switch(m){case 1:return 10;case 2:return 12;case 3:return 4;case 4:return 3;case 5:case 7:return 9;}}switch(m){case 1:return T(CDStarTX).getSpace();case 2:return T(CDMRDMOTX).getSpace();case 3:return T(CYSFTX).getSpace();case 4:return T(CP25TX).getSpace();case 5:return T(CNXDNTX).getSpace();case 7:return T(CM17TX).getSpace();}return 0;
+if(modemHostMode()==0){switch(m){case 1:return 10;case 2:return 12;case 3:return 4;case 4:return 3;case 5:case 7:return 9;}}switch(m){case 1:return T(CDStarTX).getSpace();case 2:return T(CDMRDMOTX).getSpace();case 3:return T(CYSFTX).getSpace();case 4:return T(CP25TX).getSpace();case 5:return T(CNXDNTX).getSpace();case 7:return includeM17?T(CM17TX).getSpace():0;}return 0;
 #endif
 }
 static void status(){
@@ -156,6 +161,8 @@ static void status(){
 static void version(){
 #if defined(MULTIMODE_BENCH)
  static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM MULTIMODE BENCH";
+#elif defined(MULTIMODE_HOST) && defined(DISABLE_M17)
+ static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM FIVE-MODE HOST";
 #elif defined(MULTIMODE_HOST)
  static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST";
 #elif defined(DMR_LIVE_BENCH)
@@ -194,12 +201,18 @@ static uint8_t config(const uint8_t*p,uint8_t n){if(n<23||p[2]>50||p[6]>15||(p[1
  enabled=p[1]&mask(benchMode);
  delay=benchMode==2?0:p[2];
 #else
- enabled=p[1];delay=p[2];
+#ifdef DISABLE_M17
+ // Keep the five supported modes available during reconfiguration from a six-mode host.
+ enabled=p[1]&0x1f;
+#else
+ enabled=p[1];
+#endif
+ delay=p[2];
 #endif
  color=p[6];lowYSF=p[0]&8;invertRX=p[0]&1;invertTX=p[0]&2;txLevels[0]=p[9];txLevels[1]=p[10];txLevels[2]=p[11];txLevels[3]=p[12];txLevels[4]=p[15];txLevels[5]=p[21];configured=true;select(p[3]);return 0;}
 static uint8_t freq(const uint8_t*p,uint8_t n){if(n<9)return 4;uint32_t r=le(p+1),t=le(p+5);uint32_t rr,tr;if(t!=r||!uhfReg0(r,true,rr)||!uhfReg0(t,false,tr))return 4;if(txBusy()||decoded)return 5;rfPower=n>=10?p[9]:255;rxHz=r;txHz=t;rxReg=rr;txReg=tr;freqSet=true;bool was=scanning;select(mode);scanning=was;return 0;}
 #ifndef RX_ONLY_LAB
-static uint8_t modeFor(uint8_t c){switch(c){case 0x10:case 0x11:case 0x13:return 1;case 0x18:case 0x1a:return 2;case 0x20:return 3;case 0x30:case 0x31:return 4;case 0x40:return 5;case 0x45:case 0x46:case 0x47:case 0x49:return 7;default:return 0;}}
+static uint8_t modeFor(uint8_t c){switch(c){case 0x10:case 0x11:case 0x13:return 1;case 0x18:case 0x1a:return 2;case 0x20:return 3;case 0x30:case 0x31:return 4;case 0x40:return 5;case 0x45:case 0x46:case 0x47:case 0x49:return includeM17?7:0;default:return 0;}}
 
 static uint8_t data(uint8_t c,const uint8_t*p,uint8_t n){
 #ifdef TX_CLOCK_LAB
