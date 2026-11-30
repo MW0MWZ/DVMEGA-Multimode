@@ -1,5 +1,10 @@
 # DVMEGA test methods and validation
 
+The AVR application uses the MMDVM protocol 1 serial interface.
+[Host compatibility](../README.md#host-compatibility) describes the
+Pi-Star, Pi-Star MCP and WPSD targets. WPSD supplied the installed host
+binary, gateways and dashboard for the physical tests below.
+
 ## Equipment and environment
 
 - Original DVMEGA single-band UHF Raspberry Pi GPIO hotspot. AVR signature
@@ -74,7 +79,9 @@ handheld's audio decoder timing remain unmeasured. Those tests do not
 establish successful M17 audio or distinguish RF acquisition from handset
 audio routing.
 
-## Standard WPSD host image
+<a id="standard-wpsd-host-image"></a>
+
+## Standard MMDVMHost image
 
 The `multimode-host` target drops the diagnostic arm, frame limit and
 3.1-second timer while using the combined bench's RF polarity choices.

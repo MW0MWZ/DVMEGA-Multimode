@@ -1,13 +1,16 @@
 # Stock HR3.26 recovery
 
-The tested WPSD setup used its installed `/usr/bin/avrdude` GPIO autoreset
-wrapper with the AVR Arduino/STK500 bootloader, `m328p`, `/dev/ttyAMA0`,
-and 115200 baud. The verified non-Japan stock application HEX is
-`/usr/local/bin/firmware/dvmega_gpio.hex` on that host. Its SHA-256 is
+This board recovers through its AVR Arduino/STK500 bootloader
+(`m328p`, GPIO autoreset, 115200 baud). The hardware test used the WPSD
+`/usr/bin/avrdude` autoreset wrapper on `/dev/ttyAMA0`. On Pi-Star or
+Pi-Star OS with Pi-Star MCP, check the installed AVR flasher, GPIO reset
+path and UART before using the command below. The verified non-Japan
+stock application HEX is `/usr/local/bin/firmware/dvmega_gpio.hex` on the
+tested host. Its SHA-256 is
 `bc395a78dc5f3be5a726f0e507f68ec8eff713fa9e946d2f363e3bb2e5a973fd`.
 
-For authorized recovery, record the active WPSD units, stop the modem
-and its watchdog along with their timers, check UART exclusivity, and
+For authorized recovery, record the active host services, stop MMDVMHost
+and the watchdog and timers that can restart it, check UART exclusivity, and
 verify the stock HEX checksum. The tested command was:
 
 ```sh

@@ -3,37 +3,61 @@
 This AVR backport extends the original **single-band UHF DVMEGA Raspberry
 Pi GPIO hotspot** from three digital voice modes to six. It keeps D-STAR,
 DMR simplex and YSF/C4FM, and adds P25 Phase 1, NXDN4800 and M17. It uses
-the board's ATmega328P and ADF7021 and works with WPSD over MMDVM protocol 1.
+the board's ATmega328P and ADF7021 and speaks MMDVM protocol 1 over UART.
 The scope is UHF simplex digital voice. See [what was left out and how
 we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 
 **Current status.** A single bench build received live RF calls in all six
-modes through WPSD. The standard WPSD-controlled image was subsequently
-flashed and read back on the same board, and WPSD started with all six
-modes and gateways. Downlink voice evidence is listed by image below.
+modes through the host. The standard MMDVMHost image was subsequently
+flashed and read back on the same board. WPSD was the host used for
+physical validation, including startup with all six modes and gateways. Downlink voice evidence is listed by image below.
 **M17 over-the-air transmit audio remains unvalidated.** The handheld
 detected RF during the M17 bench replays and played no voice.
 
-[Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-wpsd-operation) ·
+[Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) ·
 [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) ·
 [Recovery](docs/recovery.md)
+
+## Host compatibility
+
+The firmware targets **MMDVMHost protocol 1**. The intended Raspberry Pi
+host environments include classic Pi-Star, Pi-Star OS with the Pi-Star MCP
+dashboard, and WPSD. Configure the host for the original single-band UHF
+GPIO DVMEGA, simplex operation, and the board's UART at 115200 baud.
+
+| Host environment | Status for this firmware |
+|---|---|
+| [Pi-Star](https://www.pistar.uk/) | Intended MMDVMHost configuration. This image has yet to be tested on classic Pi-Star. |
+| [Pi-Star OS with Pi-Star MCP](https://www.pistar.uk/beta/) | Intended MMDVMHost configuration. This image has yet to be tested on Pi-Star OS. |
+| WPSD | Physical flash, UART startup and the on-air tests described below used this host. |
+
+The installed host build and its gateways determine which modes are
+available in the dashboard and on the network. M17 requires an
+M17-capable MMDVMHost build and an appropriate gateway for network use.
+The [Pi-Star OS package list](https://github.com/MW0MWZ/MMDVM_APK)
+does not list an M17 gateway.
+
+The AVR HEX uses the original DVMEGA GPIO autoreset bootloader.
+The [verified flashing and recovery path](docs/recovery.md) is the AVR
+Arduino/STK500 workflow exercised on WPSD. Other distributions may
+package different reset wrappers and flash tools.
 
 ## Firmware images
 
 | Image | Flash | Static SRAM | Behavior |
 |---|---:|---:|---|
-| [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | 27,678 B | 1,791 B | Standard WPSD mode selection, scanning and transmit. Uses ordinary modem commands with no bench arm, fixed burst duration or per-burst frame cap. |
+| [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | 27,678 B | 1,791 B | Standard MMDVMHost mode selection, scanning and transmit. Uses ordinary modem commands with no bench arm, fixed burst duration or per-burst frame cap. |
 | [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | 28,092 B | 1,800 B | Archived six-mode diagnostic with a private transmit arm and a 3.1-second RF burst cap. |
 
 Both are application-only HEX files for the original single-band UHF
 board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
 stock application range previously written and verified on the board.
-The bootloader did not expose the fuses. The WPSD host timeout, normal
+The bootloader did not expose the fuses. The configured host timeout, normal
 end-of-stream handling, queue flow control, and host and RF edge
 watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
 [Stock recovery instructions](docs/recovery.md)
 
-## From stock firmware to six-mode WPSD operation
+## From stock firmware to six-mode operation
 
 1. **Established stock recovery.** We identified the ATmega328P over the
    original GPIO autoreset jumper, read back the AVR, and compared the
@@ -59,7 +83,7 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
    each call and the modem returned to idle scanning after it. The P25
    retest used WPSD's radio-ID lookup override. D-STAR used a
    repeater-routed DV memory on the hotspot's module B.
-5. **Installed the standard WPSD-controlled build.** The new image kept
+5. **Installed the standard MMDVMHost build.** The new image kept
    the RF profiles from the combined bench and removed the diagnostic
    arm and fixed burst limits. After flash verification and a
    transmit-transport check with RF power commanded off, WPSD opened
@@ -82,7 +106,7 @@ modes alongside the original bootloader, we made these changes:
   Each uses shared storage sized for the largest mode. Switching modes
   reinitializes the active objects in place. [Shared modem state](firmware/modem.cpp)
 - Modes reuse **one transmit FIFO**. The host image reserves up to
-  560 bytes for P25 because its LDUs are larger and WPSD retains a
+  560 bytes for P25 because its LDUs are larger and the tested host retains a
   credit in reserve. The other modes use their smaller queue limits
   within the same storage. [Shared FIFO](firmware/SerialRB.cpp)
 - Large lookup tables live in **AVR program flash** via `PROGMEM`.
@@ -99,7 +123,7 @@ modes alongside the original bootloader, we made these changes:
 The resulting host HEX occupies **27,678 bytes of application flash**
 and **1,791 bytes of static SRAM**. That leaves 257 bytes of SRAM before
 runtime stack use. The flash image fits 1,868 bytes below the verified
-HR3.26 application end. [Memory and validation details](docs/test-methods.md#standard-wpsd-host-image)
+HR3.26 application end. [Memory and validation details](docs/test-methods.md#standard-mmdvmhost-image)
 
 ## What worked over the air
 
@@ -196,7 +220,7 @@ Both archived HEX files were rebuilt byte for byte from the repository
 source. For a compiler outside `PATH`, pass `AVR_PREFIX=/path/to/bin/avr-`
 to make and use that toolchain's `avr-objcopy`. The `physical-candidate`
 and `physical-shadow` targets are compile-only.
-[Native regression commands](docs/test-methods.md#standard-wpsd-host-image)
+[Native regression commands](docs/test-methods.md#standard-mmdvmhost-image)
 
 - [Modem protocol, shared state and mode selection](firmware/modem.cpp)
 - [Idle receive scanner](firmware/scan.h)
