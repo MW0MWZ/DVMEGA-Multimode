@@ -1,0 +1,92 @@
+The combined diagnostic keeps the six mode implementations and the
+validated stock-derived profiles in one image. It enables RF TX only
+after a private UART arm in a settled, explicit mode. An unused arm
+expires after 1.5 s, mode/configuration changes invalidate it, and a
+burst is limited to 3.1 s. Turnaround and faults disarm the next burst.
+The production-shaped candidate and shadow targets remain compile-only.
+
+The diagnostic uses 28092 bytes flash and 1800 bytes static SRAM.
+The Intel HEX covers 0x0000..0x6dbb, 1454 bytes inside the previously
+verified stock application region, and all records passed the checksum
+and EOF checks. SHA-256:
+9eb34aadc31b3eb8a8ccb571b7bd5bf97ef78b931ff203df0f2ab8a6cfa65e8f
+All 21 native targets passed. AVR simulation confirmed expired and
+duplicate arms, rejection of commands for a different mode, disarming
+on retune and host loss, and both saved audio sequences in one boot.
+Observed simulator stack use peaked at 146 bytes in the audio test.
+
+Physical avrdude read-after-write verified all 28092 bytes. The installed
+WPSD binary then opened the same six-mode image over the real UART,
+reported the six capability bits, and received six idle status replies
+with zero transmit credits. Using direct UART control on the same boot,
+the diagnostic selected D-STAR, DMR, YSF, P25, NXDN4800, M17, then DMR
+again. Each mode accepted its own armed probe with RF power commanded
+off and returned to idle and disarmed. This checks modem transitions
+on the real hardware. Automatic WPSD switching in live RF traffic
+remains to be validated.
+
+The retained 28-frame DMR TG 91 call replayed in 2178.9 ms and the
+operator confirmed audio. The independently encoded M17 voice reference
+replayed in 2531.6 ms. The operator saw only the receive indicator, with
+no decoded callsign or audio. D-STAR, YSF, P25 and NXDN live audio used
+temporary capture files in the previous single-mode tests. Those files
+were removed. The combined diagnostic remains installed and disarmed,
+and the saved WPSD configuration and prior service states resumed.
+
+The M17 clip was checked using Lyra's DM-32UV frame decoder on the LXC.
+It recovered a valid link setup CRC, CAN 0, destination ALL, and all
+48 speech blocks byte-for-byte. The simulated combined firmware emitted
+all 24408 expected M17 bits on PB1 after the DMR burst. Physical RF
+demodulation or a second M17 receiver is still needed to determine why
+the handheld did not acquire the downlink.
+
+Combined diagnostic, automatic live RF receive, 2026-11-30
+---------------------------------------------------------
+The same installed image ran with all six modes enabled simultaneously
+on WPSD MMDVMHost-20261128_WPSD at 438.800 MHz. WPSD reported a 3-second
+RF mode hang for each mode. The test used an isolated temporary config
+with voice networks disabled, RF power set to zero, and the modem
+disarmed. Physical handheld transmissions produced these WPSD results:
+
+Mode          Acquisition       Reported duration   BER
+DMR           late entry         10.6 s              0.4%
+NXDN4800      late entry          8.2 s              2.2%
+M17           late entry         11.3 s              0.9%
+YSF Wide V/D-1 late entry         6.8 s              0.6%
+P25           voice              9.9 s              2.8%
+D-STAR        late entry          8.6 s              1.0%
+
+The UART status showed the corresponding mode and a return to idle
+scan after each accepted call. In the first pass, P25 LDU1/LDU2 frames
+reached WPSD with NAC 0x293 but no call appeared in its log. Local A/B
+replay of those captured UART frames through the same WPSD binary
+reproduced the missing call with the default radio-ID lookup and logged
+the call with OverrideUIDCheck=1. A fresh over-the-air retest confirmed
+the override in the temporary config. The first D-STAR pass delivered
+data frames and a simplex header that WPSD flagged as non-repeater.
+The retest used the saved hotspot module B and a repeater-routed
+handheld memory at zero offset, which WPSD accepted.
+
+The temporary configs and traces were removed, and the original service
+and timer states resumed. No firmware was flashed during this test.
+The M17 result validates physical reception into WPSD. The earlier
+M17 downlink with a receive indicator only remains unresolved.
+
+M17 fresh handheld capture after codeplug change
+------------------------------------------------
+The combined bench and an isolated WPSD instance captured the operator's
+new RF call to ALL. WPSD recorded 7.0 seconds and 0.9% BER. The first 48
+voice frames were regenerated locally into a CAN 0 broadcast. Lyra's
+frame decoder recovered all 48 payloads exactly and Codec2 decoded
+1.92 seconds of non-silent PCM. The physical modem transmitted the
+regenerated clip for 2537.2 ms, then reported idle and zero credits.
+The operator again reported a receive indication with no audio.
+The prior WPSD service and timer states resumed after the test.
+
+M17 replay repetitions
+----------------------
+The initial repeat run sent one 2530.4 ms burst and rejected the next
+bench arm with reason 5. The retry reselected M17 and waited for it to
+settle between bursts. It completed four bursts totaling 10.13 seconds
+with the modem reporting idle and disarmed after each one. The operator
+observed four receive indications and heard no audio.
