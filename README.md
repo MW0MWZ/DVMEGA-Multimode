@@ -15,7 +15,7 @@ modes and gateways. Downlink voice evidence is listed by image below.
 detected RF during the M17 bench replays and played no voice.
 
 [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-wpsd-operation) ·
-[Mode results](#what-worked-over-the-air) · [Build](#rebuild-and-verify) ·
+[Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) ·
 [Recovery](docs/recovery.md)
 
 ## Firmware images
@@ -94,6 +94,18 @@ indications. Physical RF symbols and handheld Codec2 timing remain
 unmeasured. The repeat result leaves RF acquisition and handset audio
 handling open. [Detailed mode tests](docs/test-methods.md#physical-rf-results-from-the-diagnostic-builds)
 
+## Voice headers and mode-specific tests
+
+The [voice framing record](docs/voice-framing.md) walks through the
+actual D-STAR DV header and EOT capture, DMR Voice LC and terminator
+bursts, YSF FICH frames and deviation variants, P25 HDU/LDU/TDU pacing,
+NXDN late entry and release, and M17 link setup and Codec2 stream
+tests. It includes unsuccessful attempts alongside the confirmed
+results. The [YSF FICH evidence](docs/evidence/ysf-fich.tsv) has the
+retained encoded fields and CRC-validated classifications for the
+Wide V/D-1 and Narrow DN tests. The attempted VW capture yielded no
+decodable frames.
+
 ## Equipment and validation boundaries
 
 | Environment | What it established |
@@ -119,6 +131,13 @@ traffic in WPSD both before and after the new image was flashed. The logs
 showed zero matching RF uplinks. The operator disabled M17 and M17
 networking while investigating, and the calls stopped reaching the
 hotspot.
+
+One unfinished M17 log entry still held the red TX badge after M17 was
+disabled, including in a private browser tab. We reproduced the server
+parser behavior, archived and cleared the active log, and installed a
+local dashboard patch that ignores unfinished calls from a previous
+host process, disabled modes and expired calls.
+[Dashboard diagnosis and patch](docs/test-methods.md#stale-tx-dashboard-badge-and-local-fix)
 
 WPSD's dashboard can display `dvmpis` because the Modem Type cell reads
 saved metadata. The current firmware identity is the string in

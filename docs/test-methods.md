@@ -159,3 +159,35 @@ live MMDVMHost startup log identified protocol 1 and
 page uses `dvmpis` as the hardware profile identifier for the single-band
 70 cm DV-Mega Raspberry Pi GPIO HAT. The saved display value and the
 hardware profile were left in place.
+
+### Stale TX dashboard badge and local fix
+
+After the operator disabled M17, the WPSD dashboard continued to show
+`TX: M17` alongside completed D-STAR and DMR network calls. A hard cache
+reset and a private tab showed the same status. The last M17 network
+start had no corresponding end in the saved log. The original
+`radioinfo.php` walked all recent calls and marked any unfinished
+network entry as transmitting, even after a host restart or mode
+disable. The badge came from that log interpretation. It did not read
+the modem's TX flag.
+
+The current UTC day's MMDVMHost log was archived to a root-only backup
+directory and cleared in place. MMDVMHost kept the same PID and remained
+active. Before clearing, the log showed the WPSD binary had updated to
+`20261129_WPSD`. No M17 RF audio validation followed that update.
+
+The [local WPSD patch](evidence/wpsd-stale-tx.patch) filters unfinished
+network calls before they enter the Last Heard list. A call must belong
+to the current MMDVMHost process lifetime, have both its RF mode and
+network enabled, and fit the configured host timeout if one is set.
+Completed entries remain in the list and the patch does not alter the
+raw log.
+
+On the Pi, the archived unmatched M17 start reproduced the original
+result and was suppressed by the fixed parser. The checks covered valid
+live calls, older calls after restart, a stopped host, disabled RF and
+network, timeout and completed history. PHP lint passed. The HTTP radio
+status endpoint no longer showed M17 TX and rendered a D-STAR TX status
+during the check. Installation backed up the original PHP file and
+required no modem service restart. A WPSD update can replace this
+local dashboard patch.
