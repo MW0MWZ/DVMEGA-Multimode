@@ -1,31 +1,131 @@
 # DVMEGA HR3.27-MM multimode firmware
 
-AVR firmware for the original single-band UHF DVMEGA Raspberry Pi hotspot
-with an ATmega328P and ADF7021. It supports D-STAR, DMR simplex, YSF/C4FM,
-P25 Phase 1, NXDN4800 and M17 with WPSD MMDVM protocol 1.
+This AVR backport extends the original **single-band UHF DVMEGA Raspberry
+Pi GPIO hotspot** from three digital voice modes to six. It keeps D-STAR,
+DMR simplex and YSF/C4FM, and adds P25 Phase 1, NXDN4800 and M17. It uses
+the board's ATmega328P and ADF7021 and works with WPSD over MMDVM protocol 1.
+The scope is UHF simplex digital voice. POCSAG, analog FM, AX.25 and duplex
+are excluded.
 
-## Images
+**Current status.** A single bench build received live RF calls in all six
+modes through WPSD. The standard WPSD-controlled image was subsequently
+flashed and read back on the same board, and WPSD started with all six
+modes and gateways. Downlink voice evidence is listed by image below.
+**M17 over-the-air transmit audio remains unvalidated.** The handheld
+detected RF during the M17 bench replays and played no voice.
 
-| Image | Purpose |
+[Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-wpsd-operation) ·
+[Mode results](#what-worked-over-the-air) · [Build](#rebuild-and-verify) ·
+[Recovery](docs/recovery.md)
+
+## Firmware images
+
+| Image | Flash | Static SRAM | Behavior |
+|---|---:|---:|---|
+| [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | 27,678 B | 1,791 B | Standard WPSD mode selection, scanning and transmit. Uses ordinary modem commands with no bench arm, fixed burst duration or per-burst frame cap. |
+| [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | 28,092 B | 1,800 B | Archived six-mode diagnostic with a private transmit arm and a 3.1-second RF burst cap. |
+
+Both are application-only HEX files for the original single-band UHF
+board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
+stock application range previously written and verified on the board.
+The bootloader did not expose the fuses. The WPSD host timeout, normal
+end-of-stream handling, queue flow control, and host and RF edge
+watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
+[Stock recovery instructions](docs/recovery.md)
+
+## From stock firmware to six-mode WPSD operation
+
+1. **Established stock recovery.** We identified the ATmega328P over the
+   original GPIO autoreset jumper, read back the AVR, and compared the
+   application against the non-Japan HR3.26 HEX. A physical stock restore
+   wrote and verified all 29,546 application bytes. WPSD then detected
+   HR3.26 again on the original UART.
+2. **Ported the radio and modem paths to fit the AVR.** Stock disassembly
+   guided the UHF GPIO and RF profiles. We kept one active RX decoder,
+   one active TX encoder, shared queues and AVR program-memory tables.
+   We tuned the mode profiles and checked bit output, TX/RX state changes,
+   FIFO pacing and fault paths before full bench playback.
+3. **Worked through receive and transmit one mode at a time.** We
+   checked real handheld uplinks in WPSD, then used live network
+   traffic or a controlled replay to test the downlink. DMR provided a
+   known-good control from a stock BrandMeister TG 91 call. The custom
+   firmware replayed it with clear audio, and a later bounded DMR build
+   delivered clear audio from live WPSD traffic. P25 needed FIFO pacing
+   and TX polarity corrections. YSF Wide and Narrow DN were verified
+   separately, and Narrow DN needed its own TX polarity correction.
+4. **Tested automatic switching on one combined image.** We enabled all
+   six modes at once, set a 3-second WPSD RF hang, and isolated the voice
+   gateways. The operator transmitted one mode at a time. WPSD logged
+   each call and the modem returned to idle scanning after it. The P25
+   retest used WPSD's radio-ID lookup override. D-STAR used a
+   repeater-routed DV memory on the hotspot's module B.
+5. **Installed the standard WPSD-controlled build.** The new image kept
+   the RF profiles from the combined bench and removed the diagnostic
+   arm and fixed burst limits. After flash verification and a
+   transmit-transport check with RF power commanded off, WPSD opened
+   the modem with all six capabilities and ordinary transmit credits.
+   The original Pi configuration was backed up before restoring the
+   six RF modes and their network services.
+
+[Chronological engineering log](docs/development-log.txt)
+
+## What worked over the air
+
+Uplink results are from real handheld transmissions with all six modes
+enabled on the **combined bench**. Downlink results identify the build on
+which the operator made the observation. BER and duration are from WPSD.
+
+| Mode | Combined-bench handheld uplink | Handheld downlink observation |
+|---|---|---|
+| D-STAR | 8.6 s, 1.0% BER | Clear voice on the dedicated D-STAR bench |
+| DMR simplex | 10.6 s, 0.4% BER | Clear TG 91 voice on the combined bench and on the dedicated live WPSD bench |
+| YSF/C4FM | Wide V/D-1, 6.8 s, 0.6% BER | Audible Wide V/D-1 and clear corrected Narrow DN on dedicated YSF benches |
+| P25 Phase 1 | 9.9 s, 2.8% BER | About one second of voice on the corrected P25 bench |
+| NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
+| M17 | CAN 0, 11.3 s, 0.9% BER | **Voice downlink unvalidated.** The DM-32UV showed RX activity and played no voice. |
+
+For M17, we tried raw-frame replay, WPSD-regenerated frames, independently
+encoded Codec2 speech, and a fresh handheld capture after a codeplug
+change. The local Lyra decoder recovered a valid link setup and all 48
+speech payloads from the reference stream. Codec2 decoded 1.92 seconds of
+non-silent audio locally. On the physical bench, four separate bursts
+totaled 10.13 seconds of modem-reported airtime and produced four RX
+indications. Physical RF symbols and handheld Codec2 timing remain
+unmeasured. The repeat result leaves RF acquisition and handset audio
+handling open. [Detailed mode tests](docs/test-methods.md#physical-rf-results-from-the-diagnostic-builds)
+
+## Equipment and validation boundaries
+
+| Environment | What it established |
 |---|---|
-| [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | Standard WPSD-controlled operation in all six modes |
-| [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | Archived diagnostic with a private transmit arm and 3.1-second burst cap |
+| Original UHF DVMEGA on a Raspberry Pi 3 Model B Rev 1.2, WPSD MMDVMHost `20261128_WPSD`, 115200 baud on `/dev/ttyAMA0` | Bootloader signature, application flash verification, real WPSD UART communications, mode scanning and the physical radio tests above |
+| Operator's mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice uplink and receive-side observations on 438.800 MHz simplex, with +300 Hz modem offsets |
+| TinySA Ultra+ with an antenna | Qualitative RF activity only. Absolute power, deviation and spectral emissions remain unmeasured. |
+| Debian 13 x86-64 LXC, AVR-GCC 7.3.0, ASan/UBSan, simavr and the WPSD host under QEMU | Reproducible builds, 21 native regression targets, modeled register and latch transitions, host-loss recovery and offline Codec2 checks |
 
-Both images are application-only and intended for the original single-band
-UHF board. Verify the [SHA-256 checksums](artifacts/SHA256SUMS).
+On the standard host image, the AVR simulation accepted an uninterrupted
+10.855-second M17 sequence and observed one return to RX followed by a
+PA-off register write. The actual modem accepted an equivalent
+10.856-second sequence and returned to idle with RF power commanded off.
+These tests validate transport duration and shutdown behavior under the
+tested conditions. A complete on-air voice matrix for the standard image
+is still pending, along with calibrated RF measurements and physical
+latch-edge timing. [On-board host-image validation](docs/test-methods.md#on-board-host-image-validation)
 
-The host image accepts ordinary WPSD mode selection and voice frames. It
-has no bench transmit arm, fixed firmware burst duration or per-burst frame
-cap. Normal receive scanning, end-of-stream handling, host and RF edge
-watchdogs, FIFO flow control and WPSD's configured timeout still apply.
-POCSAG, analog FM, AX.25 and duplex are outside the target.
+## WPSD observations after the flash
 
-**Validation status.** All six modes passed physical receive on the
-combined bench. The host image was built from the same RF profiles.
-M17 downlink audio is unvalidated. The DM-32UV observed RF during earlier
-replays and produced no audible voice. See the [test methods and results](docs/test-methods.md) for image-specific hardware and simulation coverage.
+Repeated M17 calls on reflector module C appeared as incoming network
+traffic in WPSD both before and after the new image was flashed. The logs
+showed zero matching RF uplinks. The operator disabled M17 and M17
+networking while investigating, and the calls stopped reaching the
+hotspot.
 
-## Build
+WPSD's dashboard can display `dvmpis` because the Modem Type cell reads
+saved metadata. The current firmware identity is the string in
+MMDVMHost's protocol startup log, `MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`.
+[Post-flash observations](docs/test-methods.md#post-flash-wpsd-observations)
+
+## Rebuild and verify
 
 Use AVR-GCC 7.3.0 and its accompanying AVR binutils. With the Arduino AVR
 toolchain in `PATH`:
@@ -41,12 +141,16 @@ cmp rebuilt-bench.hex artifacts/dvmega-hr3.27-mm-multimode-bench.hex
 (cd artifacts && sha256sum -c SHA256SUMS)
 ```
 
-For a compiler outside `PATH`, use `AVR_PREFIX=/path/to/bin/avr-` with
-make and the corresponding `avr-objcopy`. The `physical-candidate` and
-`physical-shadow` targets are compile-only.
+Both archived HEX files were rebuilt byte for byte from the repository
+source. For a compiler outside `PATH`, pass `AVR_PREFIX=/path/to/bin/avr-`
+to make and use that toolchain's `avr-objcopy`. The `physical-candidate`
+and `physical-shadow` targets are compile-only.
+[Native regression commands](docs/test-methods.md#standard-wpsd-host-image)
 
-- [Test methods, equipment and validation matrix](docs/test-methods.md)
-- [Chronological engineering log](docs/development-log.txt)
+- [Modem protocol, shared state and mode selection](firmware/modem.cpp)
+- [Idle receive scanner](firmware/scan.h)
+- [ADF7021 mode profiles](firmware/adf_rx_plan.cpp)
+- [Physical RF transport and watchdogs](firmware/physical_candidate.cpp)
 - [Stock HR3.26 recovery](docs/recovery.md)
 - [Combined diagnostic results](docs/bench-validation.txt)
 
