@@ -10,7 +10,8 @@ we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 **Current status.** A single bench build received live RF calls in all six
 modes through the host. The standard MMDVMHost image was subsequently
 flashed and read back on the same board. WPSD was the host used for
-physical validation, including startup with all six modes and gateways. Downlink voice evidence is listed by image below.
+physical validation, including startup with all six modes and gateways. The table below
+identifies the image used for each downlink test.
 **M17 over-the-air transmit audio remains unvalidated.** The handheld
 detected RF during the M17 bench replays and played no voice.
 
@@ -43,6 +44,8 @@ Arduino/STK500 workflow exercised on WPSD. Other distributions may
 package different reset wrappers and flash tools.
 
 ## Firmware images
+
+[Download the pre-release HEX files and checksums](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-host).
 
 | Image | Flash | Static SRAM | Behavior |
 |---|---:|---:|---|
