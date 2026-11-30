@@ -137,3 +137,25 @@ runs, comparisons, simulated tests, measurements and observed failures.
   services and timers restarted. MMDVMHost reported `DVMEGA HR3.27-MM
   MULTIMODE HOST` over protocol 1. A fresh six-mode on-air voice matrix
   for this image remains to be run.
+
+### Post-flash WPSD observations
+
+**Repeated M17 traffic.** The hotspot was linked to the
+[M17-M17 reflector](https://m17.openquad.net/), module C. The WPSD log
+recorded 183 network call starts attributed to N9PBD before the host
+image was flashed, while the combined bench was still installed and
+disarmed. It recorded 186 more on the host image and no matching RF
+uplink events. The repeated pattern was about one brief burst every
+0.8 seconds. This chronology points to incoming network traffic. The
+operator disabled both M17 and M17 Network in WPSD, and the gateway
+stopped. The traffic observation provided no M17 over-the-air audio
+validation.
+
+**Dashboard version display.** The main dashboard's Modem Type cell uses
+`[WPSD] ModemFW` from `/etc/WPSD-release`, cached in the dashboard
+session. On this Pi, the saved display value was `dvmpis`, while the
+live MMDVMHost startup log identified protocol 1 and
+`MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`. Separately, the Configuration
+page uses `dvmpis` as the hardware profile identifier for the single-band
+70 cm DV-Mega Raspberry Pi GPIO HAT. The saved display value and the
+hardware profile were left in place.
