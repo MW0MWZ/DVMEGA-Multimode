@@ -138,6 +138,13 @@ rf-hw-compile:
 physical-candidate physical-shadow:
 	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -DTX_CLOCK_LAB -DHOST_WATCHDOG_TRANSPORT -DSTOCK_DMR_RF_PROFILE $(if $(filter physical-candidate,$@),-DPHYSICAL_GPIO_COMPILE,) -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(TX_CLOCK_SOURCES) rf_tx_plan.cpp physical_candidate.cpp -Wl,--gc-sections,-Map=$@.map -o $@.elf
 	$(AVR_PREFIX)size -C --mcu=atmega328p $@.elf
+
+.PHONY: multimode-host
+multimode-host:
+	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -DTX_CLOCK_LAB -DHOST_WATCHDOG_TRANSPORT -DSTOCK_DMR_RF_PROFILE -DPHYSICAL_GPIO_COMPILE -DMULTIMODE_HOST -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(TX_CLOCK_SOURCES) rf_tx_plan.cpp physical_candidate.cpp -Wl,--gc-sections,-Map=$@.map -o $@.elf
+	$(AVR_PREFIX)size -C --mcu=atmega328p $@.elf
+	$(AVR_PREFIX)objcopy -O ihex -R .eeprom $@.elf $@.hex
+
 .PHONY: physical-integration-native
 
 # Single-mode tests of the physical TX/RX transport with a one-shot limit.

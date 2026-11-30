@@ -1,5 +1,7 @@
-// Compile-only physical integration candidate. No HEX target. Do not flash.
-// Electrical timing, calibration and CE mapping are not established.
+// Physical integration shared by the compile-only, bench, and WPSD builds.
+#if defined(MULTIMODE_HOST) && (!defined(PHYSICAL_GPIO_COMPILE) || !defined(HOST_WATCHDOG_TRANSPORT) || defined(TX_BENCH_MODE))
+#error The WPSD image requires physical RF I/O and the host watchdog, without bench controls.
+#endif
 #include "modem.h"
 #include "ms_clock.h"
 #include "adf_rx_plan.h"

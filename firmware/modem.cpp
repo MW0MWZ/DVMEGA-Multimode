@@ -156,6 +156,8 @@ static void status(){
 static void version(){
 #if defined(MULTIMODE_BENCH)
  static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM MULTIMODE BENCH";
+#elif defined(MULTIMODE_HOST)
+ static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST";
 #elif defined(DMR_LIVE_BENCH)
  static const char desc[] PROGMEM="MMDVM_HS DVMEGA HR3.27-MM DMR LIVE BENCH";
 #elif defined(TX_BENCH_MODE) && TX_BENCH_MODE==2

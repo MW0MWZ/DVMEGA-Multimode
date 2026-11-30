@@ -1,0 +1,777 @@
+DVMEGA HR3.27-MM development evidence from the Debian LXC
+
+Running hardware
+----------------
+the test hotspot, Raspberry Pi 3 Model B Rev 1.2, Raspbian 11 (armv7l), Linux 6.1.21-v7+.
+WPSD MMDVMHost 20261128_WPSD binary SHA-256:
+a4623fc90c3230781061daef539fc363cdd56750ddd0da247b3befe34eb36b68
+MMDVMHost owns /dev/ttyAMA0. WPSD logs identify DVMEGA HR3.26, protocol 1.
+Simplex, 115200 baud, 438800000 Hz RX/TX, +300 Hz offsets, TXInvert=1,
+RXInvert=0, RFLevel=100, DMR and YSF enabled. M17 support is present in the
+host binary and M17Gateway is installed. M17 was inactive on the live Pi.
+
+Bootloader and recovery
+-----------------------
+The WPSD dvmega_gpio upgrade branch uses the installed /usr/bin/avrdude
+autoreset wrapper, Arduino/STK500, m328p, /dev/ttyAMA0 and 115200 baud.
+Its autoreset helper uses physical Pi pin 7. The custom WPSD flasher uses
+STM32 tools. The in-service stock file, /usr/local/bin/firmware/dvmega_gpio.hex,
+is byte-identical to DVMEGA_RH_V326_RPI.hex in references/DVMEGA_RH_V326_RPI.zip.
+The non-Japan Intel HEX passes all record checksums and covers 0x0000..0x7369.
+SHA-256: bc395a78dc5f3be5a726f0e507f68ec8eff713fa9e946d2f363e3bb2e5a973fd
+
+During the approved maintenance window the installed AVR wrapper obtained
+signature 0x1e950f and all 32768 flash bytes with avrdude -n -u (read only).
+The stock application bytes match the stock HEX exactly. The raw readback
+is evidence and a local backup, not an application upload image.
+Raw SHA-256: 7006b57afd296db5e81c049e9b3d2a452bf19891ddc68d3bcf20e043bf4f385d
+There are residual application bytes at 0x7380..0x757f. Bootloader 4.4 reports
+via STK500, with its code at 0x7e00..0x7fff. Its UART setup is U2X=1 with
+UBRR=16, consistent with a 16 MHz CPU at 115200 baud. The bootloader rejected
+lfuse readback, so BOOTSZ and the exact fuse-defined boundary are unverified.
+The original mmdvmhost and pistar-watchdog services and timers returned to
+active state, the new MMDVMHost process reclaimed the UART, and the log
+confirmed a fresh protocol-1 HR3.26 connection.
+
+Recovery procedure identified from installed files and the read-only rehearsal
+---------------------------------------------------------------------------
+Suspend the two watchdog units and the two MMDVMHost units and confirm the
+UART is free. Verify the stock image hash above. For an authorized recovery,
+use /usr/bin/avrdude -p m328p -c arduino -P /dev/ttyAMA0 -b 115200 with
+-U flash:w:/usr/local/bin/firmware/dvmega_gpio.hex:i. Keep signature and normal
+post-write verification enabled. Avoid any fuse, lock-bit or bootloader write.
+Restore the four units to their captured states and require a fresh protocol-1
+HR3.26 log entry and MMDVMHost UART ownership. Reset, readback and service
+recovery were exercised. The flash-write step requires separate approval and
+was not exercised.
+
+Local simulation
+----------------
+The Milestone 20 build was reconstructed locally by reversing the Milestone
+21 polarity change in a temporary source copy. Its candidate and shadow
+matched the recorded sizes at 30320/1678 and 30430/1679 bytes (flash/static
+SRAM). The Milestone 21 checkpoint builds also matched at 30378/1679 and
+30484/1680. All 20 native regression targets passed on the reconstructed
+Milestone 20, the unmodified Milestone 21 checkpoint and the updated source
+with ASan and UBSan. LeakSanitizer was disabled because its process inspection
+fails under this sandbox.
+
+The updated candidate is 30426 bytes flash and 1679 bytes static SRAM, ending
+at 0x76d9, with 294 bytes below 0x7800 if the reservation is 2 KiB. The
+conservative nonnested stack estimate is 211 bytes, leaving an estimated
+158 bytes. Shadow is 30542/1680. The RX diagnostic is 21568/914 bytes.
+
+The installed ARM MMDVMHost binary ran in QEMU under the Debian LXC with all six
+modes enabled and networks disabled. A PTY modem-control shim supplied
+TIOCMGET/TIOCMSET, and simavr ran the actual AVR RX diagnostic and candidate
+ELFs at 16 MHz. The host completed protocol-1 version, frequency, config,
+mode and repeated status exchanges on both targets. RX diagnostic status
+advertised zero TX credits, and the TX-capable candidate advertised credits
+for all six modes. This verifies the startup exchange in emulation only.
+
+RX diagnostic private request e0 03 d0 returns e0 0e d0, followed by five
+little-endian uint16 fields (sampled RX edges, UART quarantine episodes,
+RX ring overruns, host timeouts, contiguous untouched SRAM canary bytes),
+and one uint8 for the maximum sampled RX ISR work in 0.5 us ticks.
+Counters wrap at 65536. The ISR measurement omits entry, prologue and
+epilogue. The SRAM canary is a high-water indicator, not a proven bound.
+One emulator run observed 734 edges, no faults, 986 untouched bytes, and
+7 timer ticks. Withholding status for two seconds caused one timeout and
+a PA-off write. The diagnostic committed RX R0 and PA-off R2 only and did
+not drive D9. The outputs were observed in simavr, without attached RF.
+
+The AVR model exposed a race in which a foreground read of RUNNING and a
+post-interrupt read of RX could trigger a false TX preparation on YSF
+completion. The candidate now reads both phases with interrupts excluded.
+After that fix, four synthetic bursts per mode (24 total) completed with
+one TX/RX transition and PA-off RX R2, without recalibrating after the
+successful turnaround. Simulated TX latches were 13.3–15.7 us from the
+model edges. RX latches were 13.9–14.1 us for D-STAR and 26.8–29.3 us for
+the five 4FSK modes. When the model stopped the clock after DMR TX
+latch, the next committed word was PA-off R2 at 9.2 ms, followed by RX
+restore and a fresh calibration. These timings came from simulator GPIO
+edges and require electrical confirmation.
+
+TX frequency caching and fault injection
+----------------------------------------
+The physical candidate now stages the TX PLL word already validated and
+computed by SET_FREQ. Only the modulation word is calculated at burst
+startup. The AVR simulator observed the new TX word after an accepted
+retune and the previously accepted word after a rejected asymmetric retune.
+Fresh synthetic bursts completed in all six modes.
+
+The resulting physical candidate is 30288 bytes flash, ending at 0x764f,
+and 1679 bytes static SRAM. It has 432 flash bytes below 0x7800 if the
+bootloader reservation is 2 KiB. The linked stack estimate is 207 bytes,
+leaving an estimated 162 bytes of SRAM. The shadow is 30426/1680 bytes.
+
+An injected UART framing error during simulated YSF TX caused a PA-off
+write before RX restore. Command-shaped bytes sent during UART quarantine
+produced no response. Protocol replies resumed after the quiet interval.
+The RX diagnostic recorded a single UART fault. An independent simulated
+YSF stream continued receiving valid data frames without status polls.
+The host lease still expired and PA-off was committed before RX restore.
+
+Limits
+------
+Stock emulation and disassembly corroborate legacy R3/R4/R6/R10 differences.
+Stock D4 visibly pulses like a mode/status LED in AVR emulation and is
+unproven as a CE control. Physical CE/PA routing, IF calibration and deviation,
+shutdown on RF hardware, edge timing against the real ADF7021, and six-mode
+on-air operation require a bench setup. No Pi files were deliberately changed,
+no firmware was written and no experimental Intel HEX was produced.
+
+Physical UART-only flash and rollback
+-------------------------------------
+The uart-diagnostic target uses the normal UART at 115200 with the RX-only
+protocol handler and no RF GPIO initialization or writes. AVR-GCC 7.3.0:
+2240 bytes flash and 667 bytes static SRAM. The temporary application HEX
+passed record checksum, contiguous address and EOF checks (0x0000..0x08bf).
+HEX SHA-256: ccb2070b1f00d6715b59bb28f91a96dc510bc1ac74110a9b048ac2daf738d785
+
+On the actual Pi, the verified stock autoreset wrapper wrote and verified
+all 2240 diagnostic bytes. WPSD opened the physical UART and logged
+protocol 1, MMDVM_HS DVMEGA HR3.27-MM UART DIAG. MMDVMHost still owned
+/dev/ttyAMA0 after the observation interval. The maintenance script then
+wrote and verified all 29546 bytes of stock HR3.26. WPSD reported a fresh
+protocol-1 stock connection and both MMDVMHost and watchdog services and
+timers returned to active. This exercises the real flash and recovery
+path and UART startup. The RF GPIO and RF validation gates remain open.
+
+Stock-profile DMR receive diagnostic
+------------------------------------
+The stock-dmr-rx-compile target uses the recovered HR3.26 UHF DMR
+register values in the existing diagnostic calibration sequence. Its
+channel-dependent R0 remains RX-only, R2 has its PA and power fields
+cleared, it leaves AVR D9 as input, and it does not drive a CE line.
+The emulator compared all 16 startup and tune latches to the expected
+32-bit receive-only words. A synthetic DMR voice burst injected at the
+AVR clock and data pins produced the expected slot 2 UART frame. The same
+target rejected a DMR TX frame and advertised zero TX credits. The Pi's
+WPSD binary initialized it successfully over the emulated UART.
+Linked size: 20772 bytes flash and 910 bytes static SRAM. These are
+compile and emulator checks. This diagnostic was not flashed, and
+actual DMR RF reception and electrical PA state remain unmeasured.
+
+Physical stock-profile DMR receive window
+-----------------------------------------
+The 20772-byte receive-only diagnostic was flashed and verified on the
+ATmega328P. Its Intel HEX covered 0x0000..0x5123.
+SHA-256: 4979cb47a8575236b6da544267a5546e42c2c489ec42d62d4fced9ff94a7ffbb
+WPSD identified protocol 1 and reported MMDVMHost running. A one-minute
+receive window produced no logged DMR RF decode. This test did not read
+the diagnostic's AVR edge counter over the physical UART, so it does not
+distinguish absent clock/data from clock/data that did not decode.
+HR3.26 was automatically reflashed and all 29546 bytes verified.
+WPSD reconnected to stock, reclaimed the UART and all four units
+returned to active.
+
+Corrected-frequency DMR retest
+------------------------------
+The operator corrected the handheld channel and confirmed a short PTT
+burst during the second receive window. The same diagnostic verified,
+and the WPSD log showed 438.800 MHz, DMR color code 1 and host running.
+No DMR RF decode was observed in the direct log check or window monitor.
+Stock verified byte-for-byte during rollback, WPSD identified HR3.26
+again and all four monitored units returned to active.
+
+Stock UHF DMR receive polarity
+------------------------------
+Stock callback at 0x05ae enters the DMR branch at 0x06c8. It reads the
+selected receive pin at 0x08d2, inserts a 1 for a low pin at 0x08ea and
+a 0 for a high pin at 0x08fe, then compares the resulting words with
+canonical DMR sync patterns starting at 0x0910. The tested diagnostic
+had applied only the host RXInvert setting, which was zero. The DMR
+receive diagnostic now includes this board-specific complement in
+addition to the host setting. Simulated complemented input produces the
+expected slot 2 frame and the register-write trace remains PA-off.
+Linked diagnostic: 20880 bytes flash, 910 bytes static SRAM.
+The revised build has not been tested over RF.
+
+On-board receive confirmation with stock polarity
+-------------------------------------------------
+The polarity-corrected 20880-byte receive diagnostic was flashed and
+verified. Its application-only HEX covered 0x0000..0x518f.
+SHA-256: aa97579f0c35e4311323571274069edf2f3c5f1dc1334ec47a72f1959138a9fb
+WPSD detected the diagnostic over the real UART. The operator's DMR
+handheld call produced both an RF voice header and RF end of voice on
+slot 2. WPSD reported 1.8 seconds and 0.1% BER for that burst. This
+validates actual DMR RX through the diagnostic on this board. The
+six-mode candidate and TX were outside this test.
+Stock HR3.26 was reflashed and all 29546 bytes verified. WPSD
+reconnected and all four monitored units returned to active.
+
+P25/NXDN receive diagnostic preparation
+---------------------------------------
+The p25-nxdn-rx-compile target preserves the verified stock DMR RX
+profile and board-specific DMR inversion. P25 and NXDN4800 use the
+candidate ADF7021 profiles and the host RXInvert setting. The latter
+two profiles have not been validated on RF hardware.
+AVR build: 22040 bytes flash, 914 bytes static SRAM. The six-mode
+physical candidate still links at 30288/1679 bytes.
+Synthetic P25 and NXDN frames injected at the simulated AVR clock
+and data pins produced the expected UART command and frame length.
+Both modes rejected TX frames, reported zero TX credits, and used
+RX R0 and PA-off R2 throughout the simulated register traces. The
+Pi's WPSD host binary initialized the diagnostic in emulation.
+Live WPSD currently has P25 and NXDN RF disabled (NAC 293, RAN 1).
+
+M17 extension to the P25/NXDN diagnostic
+----------------------------------------
+The p25-nxdn-m17-rx-compile target adds the existing M17 RX profile
+and preserves the verified stock DMR receive control. It links at
+22218 bytes flash and 914 bytes static SRAM. In simavr, P25, NXDN and
+M17 all decoded synthetic input from the simulated clock and RX data
+pins and emitted the expected UART frames. Each case rejected its
+mode's transmit command and latched RX-only R0 and PA-off R2.
+Live WPSD has M17 RF and network disabled, with CAN 0. No live Pi
+configuration or firmware changes were made for these three modes.
+
+Physical P25 receive confirmation
+---------------------------------
+The three-mode receive-only build (22218 bytes, 0x0000..0x56c9) was
+flashed and verified. HEX SHA-256:
+131472a2afd267a13298cbdbeeeba37877693b6c3476fc86b2ddb1803a4abe8e
+With WPSD in P25-only RF receive mode, a real handheld transmission
+produced a P25 RF header, voice and end of voice. WPSD measured
+3.2 seconds and 4.1% BER for that call. P25 reception is confirmed;
+the BER is a single-call observation. The diagnostic remains active
+in P25 RX mode pending the operator's next test.
+
+Physical NXDN4800 and M17 receive confirmation
+-----------------------------------------------
+The same three-mode receive-only image was left in place. WPSD was
+switched to one RF mode at a time with the original config retained
+for rollback. NXDN4800 at RAN 1 produced an RF late-entry event and
+then a transmission-lost event (3.3 seconds, 4.0% BER). It decoded
+part of a real call, but header acquisition and clean termination
+remain unverified. M17 at CAN 0 produced an RF voice transmission
+and a received RF end of transmission (2.3 seconds, 1.1% BER).
+These are live handheld receive results. The Pi was left on the
+receive-only diagnostic in M17 mode pending the operator's cue.
+
+Three-mode session rollback
+---------------------------
+After the operator finished testing, the original /etc/mmdvmhost was
+restored and compared byte-for-byte against its backup. Stock HR3.26
+was reflashed and all 29546 bytes verified. WPSD reported a fresh
+protocol-1 HR3.26 connection and all four monitored units were active.
+
+TX-capable candidate preparation
+---------------------------------
+The compile-only physical candidate now includes the on-board-verified
+stock DMR receive profile and RX polarity. Its simulated DMR key-up
+uses the corresponding modulation word with host level and PA settings.
+RX restoration clears those PA settings. Other mode profile words
+remain identical to the preceding profile generator. Profiles are
+computed at build time to avoid expanding AVR flash usage.
+Candidate: 30248 flash, 1679 static SRAM, estimated nonnested stack 205.
+Shadow: 30386 flash, 1680 static SRAM. There are 472 flash bytes below
+0x7800 if the bootloader reservation is 2 KiB.
+All 20 native targets passed. All six emulated AVR transmit bursts
+latched TX and returned to PA-off RX. Injected UART framing errors and
+loss of host status during an active burst triggered PA-off and RX
+recovery in emulation. There was no TX-capable flash or physical RF test.
+
+One-shot DMR transmit bench build
+----------------------------------
+The compile-only dmr-tx-bench-compile target starts disarmed and
+advertises zero TX credits. It accepts only DMR RF configuration.
+A private UART arm request requires the host watchdog and active DMR
+receive. It permits one accepted DMR frame per hardware reset, with a
+one-second foreground deadline from RF preparation. Normal turnaround,
+missing RF clock, host lease, and UART fault handling remain active.
+The build is 30480 bytes flash and 1684 bytes static SRAM. The normal
+six-mode candidate still builds at 30248/1679.
+On the emulated AVR, frames before arming and after the first accepted
+frame were rejected. Normal turnaround cleared the PA after 559.9 ms
+from TX latch. With slowed modeled clocks the independent deadline
+cleared the PA after 997.0 ms, and with a stopped clock it cleared the
+PA after 9.5 ms. These are simulated register transitions and a
+software deadline, not a measured electrical cutoff.
+No bench HEX was built, no Pi changes were made and RF TX was not tested.
+
+DMR bench image size reduction
+------------------------------
+The dedicated DMR TX bench now excludes the other modes' codec operations
+from its AVR link. It occupies 17482 bytes flash (0x0000..0x4449) and 1634
+bytes static SRAM, entirely within the stock HR3.26 application range
+already verified by physical flash readback. The normal six-mode candidate
+still links at 30248/1679. Repeated AVR emulation verified disarmed
+rejection, explicit arming, one accepted DMR frame per reset, PA-off at
+559.9 ms on normal completion, 997.5 ms on the capped slow clock,
+and 9.7 ms on clock loss. No hardware change was made.
+
+On-board disarmed DMR TX bench check
+------------------------------------
+The 17482-byte bench diagnostic was flashed and verified on the AVR.
+Its application HEX covered 0x0000..0x4449. SHA-256:
+2b1b6198e77a15e99b78ac1046c9e5c601c946b48028ece9c3ea8c4209539fc4
+MMDVMHost identified the DMR TX BENCH image and reopened the real UART.
+A device-filtered syscall trace captured seven protocol-1 status
+responses, all with TX inactive and zero credits. No arm command or
+intentional RF TX was issued. MMDVMHost and the watchdog services and
+timers are active. Per the operator, the bench was left installed and
+disarmed, with stock restoration deferred until requested.
+
+Physical DMR clock turnaround with PA disabled
+----------------------------------------------
+With exclusive physical UART access, the bench accepted RF power zero,
+mode 2, a host status poll, and the bench arm command. A single
+synthetic DMR slot 2 frame produced a 570.0 ms modem-busy interval
+and returned to idle, consistent with normal modeled completion
+(559.9 ms, with host polling granularity). The one-shot then
+advertised zero credits and rejected a second frame. No PA enable
+was requested. The result measures the status interval and tests
+the real clock path. Electrical clock-to-latch timing and active
+RF shutdown are still unmeasured. MMDVMHost and watchdog units
+were restarted. The bench remains installed, with its shot spent
+until AVR reset.
+
+First physical RF output from the DMR TX bench
+----------------------------------------------
+With operator approval for a single attended burst, the AVR was reset
+through the stock flash wrapper and no flash was written. The direct
+UART test set the power byte to 32, armed the DMR bench, and supplied
+one synthetic slot 2 frame. The modem reported busy for 563.1 ms, then
+reported TX inactive and zero transmit credits. The operator saw RF
+activity on the Ultra+ during the test. This confirms observable RF
+output, with absolute power, electrical edge timing, and valid DMR
+voice decoding still unverified. WPSD and watchdog units were
+restarted and the bench firmware was left installed.
+
+Bounded DMR transmit voice playback
+------------------------------------
+A device-filtered capture of the operator's DMR test call yielded three
+voice headers, 60 voice bursts, and one terminator. The 17484-byte
+voice bench admits one armed sequence of up to eight frames with the
+same one-second cutoff. Emulation verified its length and fault paths.
+The operator's header, one complete six-frame voice superframe, and
+terminator were sent once over the physical UART at power byte 32.
+The physical modem reported 978.3 ms busy and then TX inactive with
+zero credits. Handheld decode is pending operator observation. WPSD
+and watchdog units were restarted and the diagnostic was left in place.
+
+Longer DMR voice playback
+--------------------------
+The first short playback opened the operator's handheld on DMR, but
+audible speech was uncertain. The voice-only bench cap was raised to
+28 frames and a 2.5-second software deadline; the one-frame bench is
+unchanged. The new mode passed simulated normal turnaround, deadline
+and clock-loss cases. A physical playback used three voice headers,
+24 voice frames and one terminator at the same low PA setting. The
+AVR reported 2181.0 ms busy and returned to TX inactive with zero
+credits. WPSD and watchdog units were restarted, with the bench
+image still installed. The operator's audio result is pending.
+
+Three-pass DMR playback
+-----------------------
+TG 4000 was confirmed from the captured-call WPSD log. Three repetitions
+used the original TX polarity and the same low PA setting. The AVR
+reported busy for 2188.8, 2185.9 and 2182.9 ms and returned to TX
+inactive and zero credits after each. WPSD and watchdog services were
+restarted. No firmware image was rewritten. Audio at the handheld is
+pending operator observation.
+
+Stock DMR playback control
+---------------------------
+Stock HR3.26 was installed for a requested comparison. The exact same
+captured TG 4000 header, voice and terminator frames were delivered
+locally over an exclusive physical UART with MMDVMHost stopped. No
+gateway configuration changes were made. Stock reported 1687.8 ms
+busy and then inactive. The handheld audio result is pending.
+All 29546 stock bytes were verified, MMDVMHost reidentified HR3.26
+after the test and the four monitored units were active.
+
+Known-good WPSD downlink replay
+--------------------------------
+With BrandMeister set to WPSD's primary DMR network at the operator's
+request, stock HR3.26 received the operator's TG 91 uplink and
+transmitted a TG 91 network downlink. A modem-only UART capture of
+normal stock downlink traffic contained complete DMR voice calls.
+The bench was reflashed and verified, then given three stock
+downlink headers, 24 voice frames and the matching terminator.
+The modem reported busy for 2183.6 ms at the low PA setting and
+returned to TX inactive with zero credits. The bench remains installed
+and WPSD has resumed. Handheld audio confirmation is pending.
+
+Physical custom DMR voice TX confirmation
+------------------------------------------
+The operator confirmed audible voice on the handheld from the custom
+bench playback of the known-good WPSD TG 91 downlink. This is physical
+DMR TX audio confirmation for the bounded bench build at the tested
+PA setting, in addition to earlier physical DMR RX. The earlier TG
+4000 replay never produced audio on stock and was an unsuitable
+control. Live automatic WPSD-to-custom transmit, the integrated
+six-mode image, and transmit in the other modes remain unverified.
+
+Repeat confirmation of custom DMR voice TX
+--------------------------------------------
+The installed 17484-byte bench image was independently verified by
+flash readback against the same application HEX without rewriting it.
+After AVR reset, a second playback of the captured TG 91 downlink
+reported busy for 2185.9 ms, then TX inactive and zero credits.
+The operator confirmed clear handheld reception again. The bench
+remains installed; WPSD and watchdog services are active.
+
+Live WPSD DMR downlink
+----------------------
+The DMR-only live bench uses the shared transmit path and requires no
+private UART arm command. The limit is one RF burst after AVR reset,
+40 accepted DMR frames, a 3.1 s transmit deadline, and a maximum
+host-format PA setting of 32. It occupies 17492 bytes flash and 1633
+bytes static SRAM. The verified Intel HEX covers 0x0000..0x4453.
+SHA-256: 1fcda1b8112a91b47a1ca24521eca5df7eddd49af1079d822ac02025e228937b
+
+In emulation the installed WPSD host binary completed protocol-1
+startup and received 12 DMR credits. The AVR simulator measured
+PA-off register writes after 2899.0 ms for normal completion,
+3097.7 ms for the deadline, and 10.1 ms for clock loss. The simulated
+register used the capped PA setting with a host power request of 255.
+Later frames were rejected in each case.
+
+On the physical Pi, avrdude verified all 17492 bytes. WPSD identified
+the live bench over the modem UART and logged real slot 2 network calls
+to TG 91. WPSD wrote 40 DMR frames to the AVR without UART injection.
+The AVR reported TX active and returned to idle after approximately
+3.03 s with zero transmit credits. The operator confirmed clear voice
+on the handheld from this live downlink. The image remains installed
+with its one burst spent and all four WPSD/watchdog units active.
+
+P25 transmit bench
+------------------
+The P25-only bench uses the same transmit transport, starts disarmed,
+and accepts up to 12 P25 frames in one burst with a 2.5 s deadline.
+The AVR build occupies 11194 bytes flash and 1599 bytes static SRAM,
+with application bytes at 0x0000..0x2bb9.
+SHA-256: 803247aad25f5b207d16aca07236ddb75134641f66f33614030675389a73b0d0
+The live DMR test image is byte-identical after the shared bench
+changes, the six-mode candidate remains 30248/1679 bytes, and all 21
+native regression targets passed.
+
+The AVR simulator measured TX/RX latch timing of 13.62/26.81 us from
+the modeled pin edge. PA-off writes occurred after 1687.0 ms on normal
+turnaround, 9.5 ms with clock loss, and 2498.0 ms on the independent TX
+deadline. These are modeled timings and register observations.
+
+On the physical AVR all 11194 bytes were verified by avrdude. The
+operator's 438.800 MHz P25 uplink produced six captured NAC 293 voice
+LDUs without a usable HDU or terminator in the capture. The bench
+replayed those voice LDUs once with the normal host power byte of 255.
+The physical modem reported TX active for 1213.2 ms, then idle with
+zero credits. The operator reported no handheld reception and a DMR
+transmit indication on the dashboard. MMDVMHost and its watchdog were
+stopped during the test, while the DMR and YSF gateways remained active.
+The attempt did not confirm P25 interoperability.
+
+Isolated P25 WPSD loopback and FIFO correction
+---------------------------------------------
+The DMR and YSF services and digital-voice gateway timers were stopped
+while a temporary P25-only WPSD host owned /dev/ttyAMA0. A loopback on
+127.0.0.1 returned selected voice frames to the host. WPSD logged a
+P25 call to TG 91 and first wrote only the HDU to the modem, which
+completed a short burst before the first voice LDU was queued.
+
+The modem now accounts for the credit kept in reserve by MMDVMHost,
+including each LDU's length byte, and uses 560 bytes of the shared FIFO
+for P25. The other modes' queue limits are unchanged. The six-mode
+candidate links at 30248 bytes flash and 1791 bytes static SRAM. The
+native P25 FIFO test and AVR emulation both reproduced successful
+header, eight-LDU and terminator delivery with 250 ms status polling.
+
+The corrected physical bench was flashed and verified (11198 bytes,
+SHA-256 cdc6814ab3ca477c2fa985699c4af7f1096bd1d4e5eb5800ab943f91f116697f).
+WPSD delivered one HDU, eight voice LDUs and a TDU over the physical
+UART, with six TX-active reports followed by idle and zero credits.
+The operator's handheld did not receive the replay and the TinySA
+showed no signal. These results validate host-to-modem framing and
+pacing, while P25 RF transmit remains unconfirmed.
+
+Physical P25 voice on the DVMEGA
+--------------------------------
+The repeat used the DVMEGA's proven TX data polarity from the DMR
+path. The host's TXInvert is applied in the AVR ISR, and the ADF7021
+R2 transmit data inversion bit is clear for P25. WPSD supplied
+438800300 Hz and the normal power byte 255. The 11198-byte application
+was flashed and verified.
+SHA-256: 1f53b500e37eef199ecd8300cef72ceee59416885c09031bca6675131c30da81
+
+The P25-only host decoded the user's RF header, voice and end. It
+reported 4.7 s and 3.1% BER. It then transmitted a complete loopback
+call to P25 TG 91 (HDU, eight LDUs and TDU), with 1.44 s of payload
+voice. The operator heard about one second of P25 voice on the
+handheld. The modem reported TX idle afterward with zero credits.
+The normal host and watchdog resumed, and the gateway settings set
+by the operator were respected. The working P25 polarity is now
+included in the six-mode candidate. Absolute deviation and power
+and longer P25 calls remain unmeasured.
+
+Physical NXDN4800 voice on the DVMEGA
+-------------------------------------
+The NXDN-only bench passed a 25-frame simavr playback at modeled
+4800 bps with PA-off register restoration after 2605.7 ms. The
+10674-byte image was then flashed and verified on the AVR.
+SHA-256: 9b30829d94347f6bc7d55191a806d7cf836581b3ce811c9bba6dd21ce2772573
+
+The isolated WPSD host received the operator's real TG 1 RF call
+with RAN 1. It acquired the call via late entry and reported a clean
+end at 7.1 s with 3.0% BER. Local loopback returned a bounded section
+and the actual terminator. WPSD wrote 25 NXDN frames to the real
+modem at the normal power byte 255, and the operator confirmed
+reception. The modem returned to TX idle and zero credits. The
+working NXDN TX polarity is included in the six-mode candidate.
+Initial RF header reception remains unconfirmed.
+
+M17 isolated WPSD loopback
+--------------------------
+With CAN 0, the M17-only AVR simulator passed a 50-frame playback
+with modeled PA-off restoration at 2601.6 ms. The 10772-byte application
+was flashed and verified on the board.
+SHA-256: 8c29dd80aef1f83c4507d1c8e4a98acbc4ca70a045c5ce07e705a761a7f073f0
+The physical WPSD host received 5.4 s of voice to ALL and an orderly
+end, with 0.7% BER. It sent a regenerated link setup, 49 stream
+frames and an end frame at 438800300 Hz and power byte 255.
+The modem reported TX idle and zero credits after the burst.
+The operator saw the handset indicate activity but heard no voice.
+M17 receive is confirmed and M17 transmit audio remains unconfirmed.
+
+M17 direct-frame comparison
+----------------------------
+The existing M17 image was reset and verified without a flash write.
+The radio used CAN 0 and destination ALL. With normal power and the
+same transmit polarity, the modem captured the radio's link setup,
+48 stream frames and end indication. A direct replay bypassed WPSD
+frame reconstruction and used the standard repeated EOT sync.
+The physical modem reported 2602.3 ms TX active, then idle and zero
+credits. The operator again saw activity but heard no audio. WPSD
+and its watchdog resumed, and the M17 bench remains installed.
+
+The same diagnostic in simavr emitted all 24984 expected bits at
+the modeled data pin with configured host TXInvert. Simulated
+preamble, link setup, stream and EOT matched exactly. The physical
+RF waveform and the handheld's M17 framing or audio decision remain
+unverified. All 21 native regressions passed.
+
+M17 reference-speech comparison
+---------------------------------
+The operator identified the handheld as a DM-32UV using Lyra's
+DM32-nxdn-p25 firmware. Its source documents a Codec2 timing limit that
+can mute decoded RX calls. A Codec2 reference speech recording was
+encoded and decoded locally to verify 1.92 s of non-silent Codec2 3200
+audio. The original installed M17 bench was independently verified and
+reset. WPSD sent the reference call to ALL through the same local
+loopback, CAN 0, 438800300 Hz, power byte 255 and unchanged TX polarity.
+The test captured one link setup, 49 stream frames, one EOT, and a
+return to idle with zero credits. The operator again saw receive
+activity with no audio. This rules out a silent handheld uplink as the
+sole cause. Handheld decode timing and the physical transmitted RF
+symbols are still unverified.
+
+D-STAR and YSF stock-profile benches
+-------------------------------------
+HR3.26 AVR emulation provided the UHF clock, modulation, AFC and
+receive words for D-STAR and high-deviation YSF. The single-mode benches
+reuse those settings with PA-off receive words and bounded TX. The
+YSF status now includes the credit WPSD keeps in reserve, allowing
+the 448-byte shared FIFO to stay ahead of 250 ms status polling.
+
+The simulated D-STAR burst (header, 100 data frames and EOT) returned
+to PA-off RX after 2522.3 ms. The simulated 20-frame YSF burst did so
+after 2599.1 ms. The six-mode candidate now links at 30252 bytes flash
+and 1791 bytes static SRAM.
+
+Physical D-STAR voice on the DVMEGA
+------------------------------------
+The first stock-profile bench applied an unnecessary receive inversion
+and did not capture the user's call. The HR3.26 D-STAR handler reads
+the RX pin directly, unlike the recovered DMR handler. Removing the
+extra inversion produced a 16466-byte diagnostic, verified on the AVR.
+SHA-256: bced7416ed823f8a1ceb93c7b31de4dbb2a21b3eb79a9bcf8ad91841b69c18fb
+The live direct capture returned a CRC-checked D-STAR header, 181
+voice frames and an EOT. The bench replayed the header, the first 100
+voice frames and an EOT at normal power. The modem reported TX active
+for 2525.0 ms, then idle with zero credits. The operator heard clear
+voice. The working stock-derived profile is included in the candidate.
+
+Physical YSF Wide voice on the DVMEGA
+--------------------------------------
+The stock-profile 10626-byte YSF-only image was flashed and verified.
+SHA-256: 3d00d53b74ed1c46332f02debc515b7548a2cfd0899296da610db67553f7e51e
+With the handheld set to Narrow, two calls produced zero YSF frames
+at the UART and the modem continued to answer status polls. In Wide,
+WPSD decoded both RF calls to DG-ID 00 with 0.6% and 1.0% BER. It
+replayed a 20-frame excerpt from the first call at 438800300 Hz and
+power byte 255, and the operator heard activity.
+
+A separate call with FICH inspection returned 49 modem frames, with
+0.7% BER. CRC-valid over-the-air FICH identified Wide V/D-1, DG-ID 00.
+WPSD transmitted a 20-frame excerpt and terminator with 0% network
+packet loss. The operator confirmed audible voice. WPSD and watchdog
+units resumed, and the stock-derived Wide RX/TX profile was added to
+the integrated candidate.
+
+The handheld's explicitly labeled Wide V/D-1 profile emitted the
+same six CRC-valid FICH records as the preceding profile test.
+WPSD captured 64 RF frames with 0.7% BER, replayed the header, data
+and terminator in a 20-frame excerpt, and the operator heard audio
+again. The installed bench was verified and reset for this comparison.
+The modem reported TX idle afterward with zero credits.
+
+Physical YSF Narrow DN voice on the DVMEGA
+-------------------------------------------
+The isolated WPSD instance enabled LowDeviation and its SET_CONFIG
+set the modem's Narrow bit. The first test decoded 57 real RF frames
+with 0.6% BER. CRC-valid FICH showed Narrow DN (V/D-2), DG-ID 00,
+on the captured uplink and on the frames WPSD sent to the modem.
+The operator saw no RF on the TinySA or receive activity on the
+handheld from that downlink.
+
+The same AVR TX data polarity as the working Wide profile was applied
+to Narrow. The ADF7021 R2 transmit inversion bit was cleared while the
+AVR continued to apply TXInvert=1. The Narrow receive settings,
+438800300 Hz modem frequency and normal power byte 255 were retained.
+The corrected 10626-byte bench image was flashed and verified.
+SHA-256: 085a39840c7d80e275d604a57948428b6b6a44ab37794d3755d547cfd202503a
+
+WPSD received 41 frames at 0.6% BER and replayed 20 frames including
+the terminator. FICH again identified Narrow DN and DG-ID 00.
+The operator confirmed clear handheld audio. The modem reported
+TX idle and zero credits after playback. WPSD and watchdog service
+states resumed, with the corrected YSF bench installed.
+
+The same correction is in the integrated candidate, whose flash and
+static SRAM sizes remain 27670 and 1791 bytes. All 21 native targets
+passed. Separate simulated D-STAR, YSF Wide and YSF Narrow bursts
+also returned to PA-off RX.
+
+Integrated build size
+-----------------------
+The D-STAR header interleaver generates the same 660 positions as both
+old tables. All positions were compared. A simulated pin-to-pin loopback
+recovered the same CRC-checked header, all 24 data frames and EOT, and
+the emitted bits were byte-identical before and after the change.
+
+The six-mode physical candidate now links at 27670 flash bytes and
+1791 static SRAM bytes. It fits 1876 bytes below the end of the
+previously written and verified HR3.26 application region. An instruction-
+stepped simavr stack check observed up to 148 stack bytes across six
+synthetic TX scenarios. This is an observation from those scenarios, not
+a physical measurement or an exhaustive stack bound. All six modeled
+bursts latched TX and returned to RX with the PA disabled.
+All 21 local native regression targets passed.
+
+Combined six-mode hardware bench
+---------------------------------
+The combined diagnostic keeps the six mode implementations and the
+validated stock-derived profiles in one image. It enables RF TX only
+after a private UART arm in a settled, explicit mode. An unused arm
+expires after 1.5 s, mode/configuration changes invalidate it, and a
+burst is limited to 3.1 s. Turnaround and faults disarm the next burst.
+The production-shaped candidate and shadow targets remain compile-only.
+
+The diagnostic uses 28092 bytes flash and 1800 bytes static SRAM.
+The Intel HEX covers 0x0000..0x6dbb, 1454 bytes inside the previously
+verified stock application region, and all records passed the checksum
+and EOF checks. SHA-256:
+9eb34aadc31b3eb8a8ccb571b7bd5bf97ef78b931ff203df0f2ab8a6cfa65e8f
+All 21 native targets passed. AVR simulation confirmed expired and
+duplicate arms, rejection of commands for a different mode, disarming
+on retune and host loss, and both saved audio sequences in one boot.
+Observed simulator stack use peaked at 146 bytes in the audio test.
+
+Physical avrdude read-after-write verified all 28092 bytes. The installed
+WPSD binary then opened the same six-mode image over the real UART,
+reported the six capability bits, and received six idle status replies
+with zero transmit credits. Using direct UART control on the same boot,
+the diagnostic selected D-STAR, DMR, YSF, P25, NXDN4800, M17, then DMR
+again. Each mode accepted its own armed probe with RF power commanded
+off and returned to idle and disarmed. This checks modem transitions
+on the real hardware. Automatic WPSD switching in live RF traffic
+remains to be validated.
+
+The retained 28-frame DMR TG 91 call replayed in 2178.9 ms and the
+operator confirmed audio. The independently encoded M17 voice reference
+replayed in 2531.6 ms. The operator saw only the receive indicator, with
+no decoded callsign or audio. D-STAR, YSF, P25 and NXDN live audio used
+temporary capture files in the previous single-mode tests. Those files
+were removed. The combined diagnostic remains installed and disarmed,
+and the saved WPSD configuration and prior service states resumed.
+
+The M17 clip was checked using Lyra's DM-32UV frame decoder on the LXC.
+It recovered a valid link setup CRC, CAN 0, destination ALL, and all
+48 speech blocks byte-for-byte. The simulated combined firmware emitted
+all 24408 expected M17 bits on PB1 after the DMR burst. Physical RF
+demodulation or a second M17 receiver is still needed to determine why
+the handheld did not acquire the downlink.
+
+Combined diagnostic, automatic live RF receive, 2026-11-30
+---------------------------------------------------------
+The same installed image ran with all six modes enabled simultaneously
+on WPSD MMDVMHost-20261128_WPSD at 438.800 MHz. WPSD reported a 3-second
+RF mode hang for each mode. The test used an isolated temporary config
+with voice networks disabled, RF power set to zero, and the modem
+disarmed. Physical handheld transmissions produced these WPSD results:
+
+Mode          Acquisition       Reported duration   BER
+DMR           late entry         10.6 s              0.4%
+NXDN4800      late entry          8.2 s              2.2%
+M17           late entry         11.3 s              0.9%
+YSF Wide V/D-1 late entry         6.8 s              0.6%
+P25           voice              9.9 s              2.8%
+D-STAR        late entry          8.6 s              1.0%
+
+The UART status showed the corresponding mode and a return to idle
+scan after each accepted call. In the first pass, P25 LDU1/LDU2 frames
+reached WPSD with NAC 0x293 but no call appeared in its log. Local A/B
+replay of those captured UART frames through the same WPSD binary
+reproduced the missing call with the default radio-ID lookup and logged
+the call with OverrideUIDCheck=1. A fresh over-the-air retest confirmed
+the override in the temporary config. The first D-STAR pass delivered
+data frames and a simplex header that WPSD flagged as non-repeater.
+The retest used the saved hotspot module B and a repeater-routed
+handheld memory at zero offset, which WPSD accepted.
+
+The temporary configs and traces were removed, and the original service
+and timer states resumed. No firmware was flashed during this test.
+The M17 result validates physical reception into WPSD. The earlier
+M17 downlink with a receive indicator only remains unresolved.
+
+M17 fresh handheld capture after codeplug change
+------------------------------------------------
+The combined bench and an isolated WPSD instance captured the operator's
+new RF call to ALL. WPSD recorded 7.0 seconds and 0.9% BER. The first 48
+voice frames were regenerated locally into a CAN 0 broadcast. Lyra's
+frame decoder recovered all 48 payloads exactly and Codec2 decoded
+1.92 seconds of non-silent PCM. The physical modem transmitted the
+regenerated clip for 2537.2 ms, then reported idle and zero credits.
+The operator again reported a receive indication with no audio.
+The prior WPSD service and timer states resumed after the test.
+
+M17 replay repetitions
+----------------------
+The initial repeat run sent one 2530.4 ms burst and rejected the next
+bench arm with reason 5. The retry reselected M17 and waited for it to
+settle between bursts. It completed four bursts totaling 10.13 seconds
+with the modem reporting idle and disarmed after each one. The operator
+observed four receive indications and heard no audio.
+
+Standard WPSD-controlled host image
+-----------------------------------
+The multimode-host target uses all six RF profiles from the combined
+bench and removes the diagnostic arm and per-burst frame and duration
+caps. It retains protocol 1 flow control and host, edge and UART fault
+handling. All 21 native targets passed. Simavr tested transitions in all
+six modes and PA-off on lost host lease during YSF. One 10.855-second
+simulated M17 sequence finished with a single return to the PA-off
+receive state. The board accepted 10.856 seconds of equivalent M17
+modem traffic with RF power commanded off and returned to idle. This
+is hardware transport validation. On-air M17 audio remains unvalidated.
+
+Avrdude verified all 27,678 bytes on the physical AVR. Static SRAM is
+1,791 bytes. The application runs through 0x6C1D, 1,868 bytes below the
+verified stock application's end. The installed WPSD detected protocol
+1 and all six capability bits. The six modes and current gateway
+configurations were reactivated, and the prior WPSD configuration was
+saved before editing.
+SHA-256:
+6ea17ef9c92ae063bc7b16cb6a69599164f1fdee61523bffcd06e3cf05e89188

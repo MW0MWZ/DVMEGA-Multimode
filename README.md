@@ -1,38 +1,54 @@
-# DVMEGA HR3.27-MM multimode bench firmware
+# DVMEGA HR3.27-MM multimode firmware
 
-This snapshot preserves the exact hardware-tested build for the original
-single-band UHF DVMEGA Raspberry Pi hotspot with an ATmega328P and ADF7021.
-It is a diagnostic build. Normal WPSD operation leaves transmit disarmed.
-The bench harness must explicitly arm each burst and the firmware caps
-each burst at 3.1 seconds.
+AVR firmware for the original single-band UHF DVMEGA Raspberry Pi hotspot
+with an ATmega328P and ADF7021. It supports D-STAR, DMR simplex, YSF/C4FM,
+P25 Phase 1, NXDN4800 and M17 with WPSD MMDVM protocol 1.
 
-The [tested Intel HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex)
-contains 28,092 bytes at application addresses `0x0000–0x6DBB`. Its
-[SHA-256 checksum](artifacts/SHA256SUMS) is published alongside it. Static
-SRAM is 1,800 bytes. Do not flash this image on dual-band or other boards.
+## Images
 
-Physical receive passed in D-STAR, DMR, YSF, P25, NXDN and M17 with all
-six modes enabled in WPSD and a 3-second RF hang. The combined build
-produced clear DMR audio. Earlier single-mode tests exercised D-STAR,
-YSF, P25 and NXDN downlinks. M17 downlink produced a receive indicator
-without audio. See the [combined bench notes](docs/bench-validation.txt)
-and [stock recovery notes](docs/recovery.md).
+| Image | Purpose |
+|---|---|
+| [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | Standard WPSD-controlled operation in all six modes |
+| [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | Archived diagnostic with a private transmit arm and 3.1-second burst cap |
 
-## Rebuild
+Both images are application-only and intended for the original single-band
+UHF board. Verify the [SHA-256 checksums](artifacts/SHA256SUMS).
+
+The host image accepts ordinary WPSD mode selection and voice frames. It
+has no bench transmit arm, fixed firmware burst duration or per-burst frame
+cap. Normal receive scanning, end-of-stream handling, host and RF edge
+watchdogs, FIFO flow control and WPSD's configured timeout still apply.
+POCSAG, analog FM, AX.25 and duplex are outside the target.
+
+**Validation status.** All six modes passed physical receive on the
+combined bench. The host image was built from the same RF profiles.
+M17 downlink audio is unvalidated. The DM-32UV observed RF during earlier
+replays and produced no audible voice. See the [test methods and results](docs/test-methods.md) for image-specific hardware and simulation coverage.
+
+## Build
 
 Use AVR-GCC 7.3.0 and its accompanying AVR binutils. With the Arduino AVR
 toolchain in `PATH`:
 
 ```sh
+make -C firmware multimode-host
+cmp firmware/multimode-host.hex artifacts/dvmega-hr3.27-mm-multimode-host.hex
+
 make -C firmware multimode-bench-compile
-avr-objcopy -O ihex -R .eeprom firmware/multimode-bench-compile.elf rebuilt.hex
-cmp rebuilt.hex artifacts/dvmega-hr3.27-mm-multimode-bench.hex
+avr-objcopy -O ihex -R .eeprom firmware/multimode-bench-compile.elf rebuilt-bench.hex
+cmp rebuilt-bench.hex artifacts/dvmega-hr3.27-mm-multimode-bench.hex
+
 (cd artifacts && sha256sum -c SHA256SUMS)
 ```
 
-If the compiler is outside `PATH`, pass `AVR_PREFIX=/path/to/bin/avr-`
-to make and use that toolchain's `avr-objcopy`. The archived image was
-rebuilt byte for byte from the archived source before this snapshot.
+For a compiler outside `PATH`, use `AVR_PREFIX=/path/to/bin/avr-` with
+make and the corresponding `avr-objcopy`. The `physical-candidate` and
+`physical-shadow` targets are compile-only.
 
-The modem code is based on MMDVM_HS. The source files retain their
-upstream copyright and license notices. See [GPL license](firmware/LICENCE).
+- [Test methods, equipment and validation matrix](docs/test-methods.md)
+- [Chronological engineering log](docs/development-log.txt)
+- [Stock HR3.26 recovery](docs/recovery.md)
+- [Combined diagnostic results](docs/bench-validation.txt)
+
+The modem code is based on MMDVM_HS. The source retains upstream
+copyright and license notices. See the [GPL license](firmware/LICENCE).

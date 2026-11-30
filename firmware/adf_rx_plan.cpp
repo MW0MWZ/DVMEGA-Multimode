@@ -23,7 +23,7 @@ constexpr bool stockDMRProfile=true;
 #else
 constexpr bool stockDMRProfile=false;
 #endif
-#if defined(M17_LIVE_BENCH) || defined(MULTIMODE_BENCH)
+#if defined(M17_LIVE_BENCH) || defined(MULTIMODE_BENCH) || defined(MULTIMODE_HOST)
 constexpr bool m17InvertTX=false;
 #else
 constexpr bool m17InvertTX=true;

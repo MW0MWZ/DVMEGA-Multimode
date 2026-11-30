@@ -3,3 +3,5 @@
 *.o
 *.su
 /rebuilt.hex
+/firmware/multimode-host.hex
+/rebuilt-bench.hex
