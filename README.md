@@ -4,8 +4,8 @@ This AVR backport extends the original **single-band UHF DVMEGA Raspberry
 Pi GPIO hotspot** from three digital voice modes to six. It keeps D-STAR,
 DMR simplex and YSF/C4FM, and adds P25 Phase 1, NXDN4800 and M17. It uses
 the board's ATmega328P and ADF7021 and works with WPSD over MMDVM protocol 1.
-The scope is UHF simplex digital voice. POCSAG, analog FM, AX.25 and duplex
-are excluded.
+The scope is UHF simplex digital voice. See [what was left out and how
+we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 
 **Current status.** A single bench build received live RF calls in all six
 modes through WPSD. The standard WPSD-controlled image was subsequently
@@ -68,6 +68,38 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
    six RF modes and their network services.
 
 [Chronological engineering log](docs/development-log.txt)
+
+## What we left out and what we optimized
+
+The build leaves out **POCSAG paging, analog FM, AX.25 packet radio and
+duplex operation**. Those features are outside the six-mode UHF simplex
+port. The installed stock HR3.26 image was preserved for recovery.
+
+The ATmega328P has 32 KiB of flash and 2 KiB of SRAM. To fit all six
+modes alongside the original bootloader, we made these changes:
+
+- The modem keeps **one active RX decoder and one active TX encoder**.
+  Each uses shared storage sized for the largest mode. Switching modes
+  reinitializes the active objects in place. [Shared modem state](firmware/modem.cpp)
+- Modes reuse **one transmit FIFO**. The host image reserves up to
+  560 bytes for P25 because its LDUs are larger and WPSD retains a
+  credit in reserve. The other modes use their smaller queue limits
+  within the same storage. [Shared FIFO](firmware/SerialRB.cpp)
+- Large lookup tables live in **AVR program flash** via `PROGMEM`.
+  Packing the upper nibbles of the DMR slot-type decode table reduced
+  that table from 8 KiB to 5 KiB while preserving all 2,048 entries.
+  [DMR slot-type tables](firmware/DMRSlotType.cpp)
+- D-STAR calculates the **660 header interleave positions** as needed.
+  RX and TX share the position generator, and a byte-for-byte loopback
+  checked the resulting header and voice stream.
+  [D-STAR framing tests](docs/voice-framing.md#d-star-dv)
+- The AVR build uses **size optimization, link-time optimization and
+  unused-section removal**. [Build rules](firmware/Makefile)
+
+The resulting host HEX occupies **27,678 bytes of application flash**
+and **1,791 bytes of static SRAM**. That leaves 257 bytes of SRAM before
+runtime stack use. The flash image fits 1,868 bytes below the verified
+HR3.26 application end. [Memory and validation details](docs/test-methods.md#standard-wpsd-host-image)
 
 ## What worked over the air
 
@@ -173,5 +205,13 @@ and `physical-shadow` targets are compile-only.
 - [Stock HR3.26 recovery](docs/recovery.md)
 - [Combined diagnostic results](docs/bench-validation.txt)
 
-The modem code is based on MMDVM_HS. The source retains upstream
-copyright and license notices. See the [GPL license](firmware/LICENCE).
+## Acknowledgments
+
+Thank you to **Lyra (`donttellmeimcute`)**. Her modified Baofeng DM-32UV
+firmware made this over-the-air multimode testing possible. We used the
+Lyra-equipped handheld in the bench work and used her project's M17
+frame decoder for the offline link-setup and speech-payload checks.
+[Lyra's DM32-nxdn-p25 firmware on GitHub](https://github.com/donttellmeimcute/DM32-nxdn-p25)
+
+The DVMEGA modem code is based on MMDVM_HS. The source retains upstream
+copyright and license notices. [GPL license](firmware/LICENCE)
