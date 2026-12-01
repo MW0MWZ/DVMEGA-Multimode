@@ -244,3 +244,17 @@ frame decoder for the offline link-setup and speech-payload checks.
 
 The DVMEGA modem code is based on MMDVM_HS. The source retains upstream
 copyright and license notices. [GPL license](firmware/LICENCE)
+
+## Support development
+
+If you find this project useful and would like to support my continued amateur radio software and firmware development, voluntary contributions are appreciated. Support is entirely optional.
+
+[![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mjwgeek)
+
+## Other amateur radio projects
+
+- [PocketCHIRP](https://pocketchirp.com) — Android amateur radio programming software.
+- [USRP2M17-Selector](https://github.com/mjwgeek/USRP2M17-Selector) — Web-based M17 reflector and module selection.
+- [My other GitHub projects](https://github.com/mjwgeek).
+
+73 de WG5EEK
