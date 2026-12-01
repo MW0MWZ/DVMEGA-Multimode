@@ -22,8 +22,8 @@ with zero transmit credits. Using direct UART control on the same boot,
 the diagnostic selected D-STAR, DMR, YSF, P25, NXDN4800, M17, then DMR
 again. Each mode accepted its own armed probe with RF power commanded
 off and returned to idle and disarmed. This checks modem transitions
-on the real hardware. Automatic WPSD switching in live RF traffic
-remains to be validated.
+on the real hardware. The later combined diagnostic receive test
+below exercised automatic WPSD switching during live RF traffic.
 
 The retained 28-frame DMR TG 91 call replayed in 2178.9 ms and the
 operator confirmed audio. The independently encoded M17 voice reference
@@ -36,9 +36,9 @@ and the saved WPSD configuration and prior service states resumed.
 The M17 clip was checked using Lyra's DM-32UV frame decoder on the LXC.
 It recovered a valid link setup CRC, CAN 0, destination ALL, and all
 48 speech blocks byte-for-byte. The simulated combined firmware emitted
-all 24408 expected M17 bits on PB1 after the DMR burst. Physical RF
-demodulation or a second M17 receiver is still needed to determine why
-the handheld did not acquire the downlink.
+all 24408 expected M17 bits on PB1 after the DMR burst. The reason
+for the silent bench replay remained unknown. The operator later
+confirmed M17 downlink voice on the standard MMDVMHost image.
 
 Combined diagnostic, automatic live RF receive, 2026-11-30
 ---------------------------------------------------------

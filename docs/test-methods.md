@@ -63,7 +63,7 @@ binary, gateways and dashboard for the physical tests below.
 | YSF | Wide V/D-1, 6.8 s, 0.6% BER | Operator heard Wide V/D-1 and corrected Narrow DN voice on the YSF benches |
 | P25 | 9.9 s, 2.8% BER | Operator heard a short voice excerpt on the dedicated P25 bench |
 | NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
-| M17 | CAN 0, 11.3 s, 0.9% BER | RX indicator only during these bench replays. [Follow-up voice test passed](#follow-up-m17-voice-confirmation). |
+| M17 | CAN 0, 11.3 s, 0.9% BER | RX indicator only during these bench replays. [Standard host voice test passed](#on-air-voice-validation). |
 
 The duration and BER are WPSD's reported values for the accepted calls.
 Each accepted RF call returned to the idle scanner.
@@ -142,18 +142,22 @@ runs, comparisons, simulated tests, measurements and observed failures.
   preserved. All six RF modes and their six network sections were
   enabled. Normal MMDVMHost, the WPSD watchdog and all six voice gateway
   services and timers restarted. MMDVMHost reported `DVMEGA HR3.27-MM
-  MULTIMODE HOST` over protocol 1. A fresh six-mode on-air voice matrix
-  for this image remains to be run.
+  MULTIMODE HOST` over protocol 1.
 
-### Follow-up M17 voice confirmation
+<a id="follow-up-m17-voice-confirmation"></a>
 
-The operator confirmed M17 voice on the DVMEGA, including audible
-downlink audio. Earlier handheld uplink audio had already been heard
-via the M17-to-AllStarLink bridge. The downlink confirmation is an
-operator report. The firmware revision and exact settings for the
-successful call were not logged alongside the report. The earlier
-carrier-only replays and the RF-power-zero UART test above remain
-separate observations.
+### On-air voice validation
+
+The operator confirmed end-to-end live voice in **D-STAR, DMR simplex,
+YSF/C4FM, P25 Phase 1, NXDN4800, and M17** on the original DVMEGA
+running the **standard MMDVMHost release image**. These tests used
+normal host operation, without the diagnostic transmit arm or burst cap.
+The confirmation includes audible M17 downlink voice. An earlier
+M17-to-AllStarLink test had already carried the handheld's uplink voice.
+
+The six-mode result comes from the operator's report. The BER and call
+durations in the diagnostic table come from the earlier bench runs.
+Calibrated RF measurements and physical latch-edge timing remain open.
 
 The stable release uses the same six-mode standard host HEX as the
 previous pre-release. The earlier five-mode download was retired

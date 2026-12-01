@@ -8,9 +8,9 @@ The scope is UHF simplex digital voice. See [what was left out and how
 we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 
 **Six digital voice modes, up from the original three.** The operator
-confirmed M17 voice on the DVMEGA, including downlink audio. Live
-handheld uplinks worked in all six modes on the combined bench build.
-The standard host image was flashed and verified on the original board.
+confirmed live, over-the-air voice in all six modes on the standard
+MMDVMHost image running on the original DVMEGA. This is the release
+image that uses normal host transmit controls.
 [Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode).
 
 [Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) ·
@@ -91,6 +91,9 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
    the modem with all six capabilities and ordinary transmit credits.
    The original Pi configuration was backed up before restoring the
    six RF modes and their network services.
+6. **Confirmed live voice on the standard host image.** The operator
+   tested all six modes over the air using normal MMDVMHost operation
+   and confirmed voice in each mode, including M17 downlink audio.
 
 [Chronological engineering log](docs/development-log.txt)
 
@@ -128,18 +131,19 @@ HR3.26 application end. [Memory and validation details](docs/test-methods.md#sta
 
 ## What worked over the air
 
-Uplink results are from real handheld transmissions with all six modes
-enabled on the **combined bench**. Downlink results identify the build on
-which the operator made the observation. BER and duration are from WPSD.
+The operator confirmed end-to-end live voice on the **standard
+MMDVMHost release image** in D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1,
+NXDN4800, and M17. The table records the earlier diagnostic runs.
+WPSD supplied the combined-bench uplink durations and BER.
 
-| Mode | Combined-bench handheld uplink | Handheld downlink observation |
+| Mode | Combined-bench handheld uplink | Diagnostic downlink observation |
 |---|---|---|
 | D-STAR | 8.6 s, 1.0% BER | Clear voice on the dedicated D-STAR bench |
 | DMR simplex | 10.6 s, 0.4% BER | Clear TG 91 voice on the combined bench and on the dedicated live WPSD bench |
 | YSF/C4FM | Wide V/D-1, 6.8 s, 0.6% BER | Audible Wide V/D-1 and clear corrected Narrow DN on dedicated YSF benches |
 | P25 Phase 1 | 9.9 s, 2.8% BER | About one second of voice on the corrected P25 bench |
 | NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
-| M17 | CAN 0, 11.3 s, 0.9% BER | **Downlink voice confirmed by the operator in a follow-up test.** |
+| M17 | CAN 0, 11.3 s, 0.9% BER | RX indication only during the bench replays |
 
 For M17, we tried raw-frame replay, WPSD-regenerated frames, independently
 encoded Codec2 speech, and a fresh handheld capture after a codeplug
@@ -148,8 +152,8 @@ speech payloads from the reference stream. Codec2 decoded 1.92 seconds of
 non-silent audio locally. On the physical bench, four separate bursts
 totaled 10.13 seconds of modem-reported airtime and produced four RX
 indications with no audio during those early tests. The operator later
-confirmed M17 voice on the DVMEGA. The cause of the earlier silent
-receptions was never isolated. [Detailed M17 validation](docs/test-methods.md#follow-up-m17-voice-confirmation)
+confirmed M17 downlink voice on the standard host image. The cause of the
+earlier silent receptions remains unknown. [Standard host voice validation](docs/test-methods.md#on-air-voice-validation)
 
 ## Voice headers and mode-specific tests
 
@@ -168,7 +172,7 @@ decodable frames.
 | Environment | What it established |
 |---|---|
 | Original UHF DVMEGA on a Raspberry Pi 3 Model B Rev 1.2, WPSD MMDVMHost `20261128_WPSD`, 115200 baud on `/dev/ttyAMA0` | Bootloader signature, application flash verification, real WPSD UART communications, mode scanning and the physical radio tests above |
-| Operator's mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice uplink and receive-side observations on 438.800 MHz simplex, with +300 Hz modem offsets |
+| Operator's mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice checks across all six modes. Bench tests used 438.800 MHz simplex with +300 Hz modem offsets. |
 | TinySA Ultra+ with an antenna | Qualitative RF activity only. Absolute power, deviation and spectral emissions remain unmeasured. |
 | Debian 13 x86-64 LXC, AVR-GCC 7.3.0, ASan/UBSan, simavr and the WPSD host under QEMU | Reproducible builds, 21 native regression targets, modeled register and latch transitions, host-loss recovery and offline Codec2 checks |
 
@@ -176,10 +180,10 @@ On the standard host image, the AVR simulation accepted an uninterrupted
 10.855-second M17 sequence and observed one return to RX followed by a
 PA-off register write. The actual modem accepted an equivalent
 10.856-second sequence and returned to idle with RF power commanded off.
-These tests validate transport duration and shutdown behavior under the
-tested conditions. A complete on-air voice matrix for the standard image
-is still pending, along with calibrated RF measurements and physical
-latch-edge timing. [On-board host-image validation](docs/test-methods.md#on-board-host-image-validation)
+The operator separately confirmed live on-air voice in all six modes on
+the standard host image, including M17 downlink audio. Calibrated RF
+measurements and physical latch-edge timing remain open.
+[On-board host-image validation](docs/test-methods.md#on-board-host-image-validation) · [On-air voice validation](docs/test-methods.md#on-air-voice-validation)
 
 ## WPSD observations after the flash
 

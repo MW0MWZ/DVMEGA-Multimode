@@ -764,8 +764,7 @@ handling. All 21 native targets passed. Simavr tested transitions in all
 six modes and PA-off on lost host lease during YSF. One 10.855-second
 simulated M17 sequence finished with a single return to the PA-off
 receive state. The board accepted 10.856 seconds of equivalent M17
-modem traffic with RF power commanded off and returned to idle. This
-is hardware transport validation. On-air M17 audio remains unvalidated.
+modem traffic with RF power commanded off and returned to idle.
 
 Avrdude verified all 27,678 bytes on the physical AVR. Static SRAM is
 1,791 bytes. The application runs through 0x6C1D, 1,868 bytes below the
@@ -776,10 +775,13 @@ saved before editing.
 SHA-256:
 6ea17ef9c92ae063bc7b16cb6a69599164f1fdee61523bffcd06e3cf05e89188
 
-M17 voice confirmation and six-mode release
--------------------------------------------
-The operator confirmed M17 voice on the DVMEGA after the earlier
-carrier-only observations. The earlier AllStarLink cross-mode test
-had already carried the handheld's M17 uplink voice. The six-mode
-standard host HEX was promoted from pre-release to stable without any
-change to the firmware bytes. The five-mode download was retired.
+Standard host voice confirmation and six-mode release
+------------------------------------------------------
+The operator confirmed end-to-end live voice on the DVMEGA running the
+standard MMDVMHost image in D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1,
+NXDN4800, and M17. The tests used normal host transmit controls. The
+M17 result included audible downlink voice after the earlier
+carrier-only bench observations. The earlier AllStarLink cross-mode
+test had already carried the handheld's M17 uplink voice. The six-mode
+standard host HEX was promoted to stable with the same firmware bytes,
+and the five-mode download was retired.
