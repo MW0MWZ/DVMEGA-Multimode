@@ -4,5 +4,4 @@
 *.su
 /rebuilt.hex
 /firmware/multimode-host.hex
-/firmware/five-mode-host.hex
 /rebuilt-bench.hex

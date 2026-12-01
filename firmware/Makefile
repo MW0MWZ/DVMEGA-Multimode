@@ -10,18 +10,13 @@ native:
 clean:
 	rm -f feasibility.elf feasibility.map native-test
 INTEGRATION = rf_profile.cpp modem.cpp integration_test.cpp $(filter-out feasibility.cpp,$(SOURCES))
-.PHONY: integration integration-native five-mode-integration-native
+.PHONY: integration integration-native
 integration:
 	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(INTEGRATION) -Wl,--gc-sections,-Map=integration.map -o integration.elf
 	$(AVR_PREFIX)size -C --mcu=atmega328p integration.elf
-five-mode-integration-native: MODE_FLAGS = -DDISABLE_M17
-five-mode-integration-native: TEST_SOURCES = $(filter-out M17RX.cpp M17TX.cpp,$(INTEGRATION))
-integration-native: TEST_SOURCES = $(INTEGRATION)
-integration-native: TEST_BINARY = integration-test
-five-mode-integration-native: TEST_BINARY = five-mode-integration-test
-integration-native five-mode-integration-native:
-	g++ -I. $(MODE_FLAGS) -std=c++11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(TEST_SOURCES) -o $(TEST_BINARY)
-	./$(TEST_BINARY)
+integration-native:
+	g++ -I. -std=c++11 -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -no-pie $(INTEGRATION) -o integration-test
+	./integration-test
 .PHONY: uart-lab
 uart-lab:
 	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra uart_lab.cpp $(filter-out integration_test.cpp,$(INTEGRATION)) -Wl,--gc-sections,-Map=uart-lab.map -o uart-lab.elf
@@ -144,12 +139,9 @@ physical-candidate physical-shadow:
 	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -DTX_CLOCK_LAB -DHOST_WATCHDOG_TRANSPORT -DSTOCK_DMR_RF_PROFILE $(if $(filter physical-candidate,$@),-DPHYSICAL_GPIO_COMPILE,) -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(TX_CLOCK_SOURCES) rf_tx_plan.cpp physical_candidate.cpp -Wl,--gc-sections,-Map=$@.map -o $@.elf
 	$(AVR_PREFIX)size -C --mcu=atmega328p $@.elf
 
-.PHONY: multimode-host five-mode-host
-five-mode-host: MODE_FLAGS = -DDISABLE_M17
-five-mode-host: HOST_SOURCES = $(filter-out M17RX.cpp M17TX.cpp,$(TX_CLOCK_SOURCES))
-multimode-host: HOST_SOURCES = $(TX_CLOCK_SOURCES)
-multimode-host five-mode-host:
-	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -DTX_CLOCK_LAB -DHOST_WATCHDOG_TRANSPORT -DSTOCK_DMR_RF_PROFILE -DPHYSICAL_GPIO_COMPILE -DMULTIMODE_HOST $(MODE_FLAGS) -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(HOST_SOURCES) rf_tx_plan.cpp physical_candidate.cpp -Wl,--gc-sections,-Map=$@.map -o $@.elf
+.PHONY: multimode-host
+multimode-host:
+	$(AVR_PREFIX)g++ -I. -mmcu=atmega328p -DF_CPU=16000000UL -DTX_CLOCK_LAB -DHOST_WATCHDOG_TRANSPORT -DSTOCK_DMR_RF_PROFILE -DPHYSICAL_GPIO_COMPILE -DMULTIMODE_HOST -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(TX_CLOCK_SOURCES) rf_tx_plan.cpp physical_candidate.cpp -Wl,--gc-sections,-Map=$@.map -o $@.elf
 	$(AVR_PREFIX)size -C --mcu=atmega328p $@.elf
 	$(AVR_PREFIX)objcopy -O ihex -R .eeprom $@.elf $@.hex
 

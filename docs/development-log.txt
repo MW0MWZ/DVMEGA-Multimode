@@ -775,3 +775,11 @@ configurations were reactivated, and the prior WPSD configuration was
 saved before editing.
 SHA-256:
 6ea17ef9c92ae063bc7b16cb6a69599164f1fdee61523bffcd06e3cf05e89188
+
+M17 voice confirmation and six-mode release
+-------------------------------------------
+The operator confirmed M17 voice on the DVMEGA after the earlier
+carrier-only observations. The earlier AllStarLink cross-mode test
+had already carried the handheld's M17 uplink voice. The six-mode
+standard host HEX was promoted from pre-release to stable without any
+change to the firmware bytes. The five-mode download was retired.

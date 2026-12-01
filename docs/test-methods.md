@@ -63,7 +63,7 @@ binary, gateways and dashboard for the physical tests below.
 | YSF | Wide V/D-1, 6.8 s, 0.6% BER | Operator heard Wide V/D-1 and corrected Narrow DN voice on the YSF benches |
 | P25 | 9.9 s, 2.8% BER | Operator heard a short voice excerpt on the dedicated P25 bench |
 | NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
-| M17 | CAN 0, 11.3 s, 0.9% BER | **Voice downlink unvalidated.** Activity indicator only |
+| M17 | CAN 0, 11.3 s, 0.9% BER | RX indicator only during these bench replays. [Follow-up voice test passed](#follow-up-m17-voice-confirmation). |
 
 The duration and BER are WPSD's reported values for the accepted calls.
 Each accepted RF call returned to the idle scanner.
@@ -132,7 +132,7 @@ runs, comparisons, simulated tests, measurements and observed failures.
   The physical modem reported a single 10.856-second TX interval and
   returned to idle. This hardware check used RF power byte zero. It
   validates transport duration and return to idle with output commanded
-  off. M17 audio over RF remains unvalidated.
+  off.
 - An isolated instance of the installed WPSD binary opened the new
   image, saw all six mode capability bits (`0x9f`), and received six
   idle replies with ordinary transmit credits. The private bench arm
@@ -144,6 +144,20 @@ runs, comparisons, simulated tests, measurements and observed failures.
   services and timers restarted. MMDVMHost reported `DVMEGA HR3.27-MM
   MULTIMODE HOST` over protocol 1. A fresh six-mode on-air voice matrix
   for this image remains to be run.
+
+### Follow-up M17 voice confirmation
+
+The operator confirmed M17 voice on the DVMEGA, including audible
+downlink audio. Earlier handheld uplink audio had already been heard
+via the M17-to-AllStarLink bridge. The downlink confirmation is an
+operator report. The firmware revision and exact settings for the
+successful call were not logged alongside the report. The earlier
+carrier-only replays and the RF-power-zero UART test above remain
+separate observations.
+
+The stable release uses the same six-mode standard host HEX as the
+previous pre-release. The earlier five-mode download was retired
+after the M17 confirmation.
 
 ### Post-flash WPSD observations
 
@@ -198,34 +212,3 @@ status endpoint no longer showed M17 TX and rendered a D-STAR TX status
 during the check. Installation backed up the original PHP file and
 required no modem service restart. A WPSD update can replace this
 local dashboard patch.
-
-## Five-mode stable image
-
-The stable host target builds from the standard six-mode host source and
-uses the same RF profiles and normal MMDVMHost transmit controls for
-D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800. It omits the
-M17 encoder, decoder and RF profile. MMDVM protocol 1 retains its status
-layout and reports zero M17 capabilities and credits. A configuration
-packet that lists M17 alongside the supported modes still enables the
-supported modes when its requested initial mode is idle or supported.
-Explicit mode 7 requests and M17 transmit frames are rejected.
-
-- Native ASan/UBSan integration exercised host transmission, backpressure
-  and return to idle, all five scan slots, timer rollover, NXDN receive
-  framing and rejection of M17 mode requests and frames.
-- The compiled AVR image reported protocol 1 and capability byte
-  `0x1F` in simavr. It rejected M17 link setup, stream, packet and
-  end-of-transmission commands without a TX latch. For each retained
-  mode, including both YSF deviation profiles, simulated TX/RX wrote
-  the same ADF7021 register sequence as the six-mode host image and
-  ended with PA off. Simulated register writes do not measure RF output.
-- Valid Intel HEX records cover `0x0000–0x65D1` with 26,066 application
-  bytes. This is 3,480 bytes inside the verified stock application
-  limit. Static SRAM usage is 1,791 bytes. Both six-mode HEX files
-  still rebuild byte for byte.
-
-The physical results above came from the named bench or six-mode host
-builds. This exact five-mode HEX has yet to be flashed or tested over the
-air. WPSD was used in the hardware tests. Pi-Star and Pi-Star OS with
-Pi-Star MCP are intended MMDVMHost environments and are pending hardware
-validation. [Verified stock recovery](recovery.md)

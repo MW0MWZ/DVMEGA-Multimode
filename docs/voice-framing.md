@@ -178,7 +178,9 @@ DN decode and full-rate data remain outside the confirmed results.
 - All-mode WPSD reception succeeded at **11.3 seconds, 0.9% BER**.
   On the standard host image the continuous M17 digital transport
   ran for 10.855 seconds in simulation and 10.856 seconds on the
-  real AVR with RF power commanded off. **Over-the-air M17
-  downlink voice remains unvalidated.**
+  real AVR with RF power commanded off.
+- The operator subsequently **confirmed M17 downlink voice** on
+  the DVMEGA. The early silent replays remain part of the test
+  history. [Follow-up confirmation](test-methods.md#follow-up-m17-voice-confirmation)
 
 [M17 RX](../firmware/M17RX.cpp) · [M17 TX](../firmware/M17TX.cpp)

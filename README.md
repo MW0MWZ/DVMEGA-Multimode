@@ -7,20 +7,11 @@ the board's ATmega328P and ADF7021 and speaks MMDVM protocol 1 over UART.
 The scope is UHF simplex digital voice. See [what was left out and how
 we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
 
-**Stable five-mode release.** [Download the five-mode HEX and its SHA-256 checksum](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-stable).
-It supports D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800.
-Disable M17 and M17 networking in the host configuration when using this image.
-The five retained modes were exercised on hardware during development.
-The exact five-mode HEX passed build, protocol and AVR simulation checks.
-An on-board flash and over-the-air test of this exact HEX are pending.
-
-**Six-mode development build.** A single bench build received live RF calls in all six
-modes through the host. The standard MMDVMHost image was subsequently
-flashed and read back on the same board. WPSD was the host used for
-physical validation, including startup with all six modes and gateways. The table below
-identifies the image used for each downlink test.
-**M17 over-the-air transmit audio remains unvalidated.** The handheld
-detected RF during the M17 bench replays and played no voice.
+**Six digital voice modes, up from the original three.** The operator
+confirmed M17 voice on the DVMEGA, including downlink audio. Live
+handheld uplinks worked in all six modes on the combined bench build.
+The standard host image was flashed and verified on the original board.
+[Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode).
 
 [Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) ·
 [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) ·
@@ -52,17 +43,15 @@ package different reset wrappers and flash tools.
 
 ## Firmware images
 
-[Download the six-mode pre-release HEX files and checksums](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-host).
+[Download the stable six-mode HEX and checksum](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode).
 
 | Image | Flash | Static SRAM | Behavior |
 |---|---:|---:|---|
-| [Five-mode stable host HEX](artifacts/dvmega-hr3.27-mm-five-mode-host.hex) | 26,066 B | 1,791 B | Standard MMDVMHost control for five modes. The firmware excludes M17. |
 | [Multimode host HEX](artifacts/dvmega-hr3.27-mm-multimode-host.hex) | 27,678 B | 1,791 B | Standard MMDVMHost mode selection, scanning and transmit. Uses ordinary modem commands with no bench arm, fixed burst duration or per-burst frame cap. |
 | [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | 28,092 B | 1,800 B | Archived six-mode diagnostic with a private transmit arm and a 3.1-second RF burst cap. |
 
-All three are application-only HEX files for the original single-band UHF
-board. The five-mode image ends at `0x65D1`, leaving 3,480 bytes before
-the end of the verified stock application range. The six-mode host image ends at `0x6C1D`, 1,868 bytes below the end of the
+Both are application-only HEX files for the original single-band UHF
+board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
 stock application range previously written and verified on the board.
 The bootloader did not expose the fuses. The configured host timeout, normal
 end-of-stream handling, queue flow control, and host and RF edge
@@ -150,7 +139,7 @@ which the operator made the observation. BER and duration are from WPSD.
 | YSF/C4FM | Wide V/D-1, 6.8 s, 0.6% BER | Audible Wide V/D-1 and clear corrected Narrow DN on dedicated YSF benches |
 | P25 Phase 1 | 9.9 s, 2.8% BER | About one second of voice on the corrected P25 bench |
 | NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
-| M17 | CAN 0, 11.3 s, 0.9% BER | **Voice downlink unvalidated.** The DM-32UV showed RX activity and played no voice. |
+| M17 | CAN 0, 11.3 s, 0.9% BER | **Downlink voice confirmed by the operator in a follow-up test.** |
 
 For M17, we tried raw-frame replay, WPSD-regenerated frames, independently
 encoded Codec2 speech, and a fresh handheld capture after a codeplug
@@ -158,9 +147,9 @@ change. The local Lyra decoder recovered a valid link setup and all 48
 speech payloads from the reference stream. Codec2 decoded 1.92 seconds of
 non-silent audio locally. On the physical bench, four separate bursts
 totaled 10.13 seconds of modem-reported airtime and produced four RX
-indications. Physical RF symbols and handheld Codec2 timing remain
-unmeasured. The repeat result leaves RF acquisition and handset audio
-handling open. [Detailed mode tests](docs/test-methods.md#physical-rf-results-from-the-diagnostic-builds)
+indications with no audio during those early tests. The operator later
+confirmed M17 voice on the DVMEGA. The cause of the earlier silent
+receptions was never isolated. [Detailed M17 validation](docs/test-methods.md#follow-up-m17-voice-confirmation)
 
 ## Voice headers and mode-specific tests
 
@@ -218,10 +207,6 @@ Use AVR-GCC 7.3.0 and its accompanying AVR binutils. With the Arduino AVR
 toolchain in `PATH`:
 
 ```sh
-make -C firmware five-mode-host
-cmp firmware/five-mode-host.hex artifacts/dvmega-hr3.27-mm-five-mode-host.hex
-make -C firmware five-mode-integration-native
-
 make -C firmware multimode-host
 cmp firmware/multimode-host.hex artifacts/dvmega-hr3.27-mm-multimode-host.hex
 
