@@ -245,9 +245,13 @@ local dashboard patch that ignores unfinished calls from a previous
 host process, disabled modes and expired calls.
 [Dashboard diagnosis and patch](docs/test-methods.md#stale-tx-dashboard-badge-and-local-fix)
 
-WPSD's dashboard can display `dvmpis` because the Modem Type cell reads
-saved metadata. The current firmware identity is the string in
-MMDVMHost's protocol startup log, `MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`.
+During testing, WPSD's dashboard showed `dvmpis` instead of the actual
+firmware name. The WPSD developers fixed this upstream, and I've confirmed
+that the dashboard now shows the correct modem name. Thanks to the WPSD
+team for taking care of this!
+
+The firmware identifies itself in the MMDVMHost startup log as
+`MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`.
 [Post-flash observations](docs/test-methods.md#post-flash-wpsd-observations)
 
 ## Rebuild and verify
