@@ -21,9 +21,11 @@ And yes, that's still using the original ATmega328P and ADF7021. No hardware upg
 
 **Pi-Star OS / MCP is now tested and working too!** I tested all five modes available in MCP on the original DVMEGA. M17 is still included in the modem firmware, but wasn't tested with MCP because the installed host doesn't support it.
 
+**Even better, WPSD has now incorporated our HR3.27-MM firmware into its own build!** If you're running an up-to-date version of WPSD with a supported single-band UHF GPIO DVMEGA, you can install the new firmware directly through WPSD's built-in modem firmware updater. No separate HEX download or manual command-line flashing is needed. A big thank you to the WPSD team for making this so easy for everyone!
+
 ### [Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode)
 
-[Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) · [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) · [Recovery](docs/recovery.md)
+[Host compatibility](#host-compatibility) · [Installing on WPSD](#installing-on-wpsd) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) · [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) · [Recovery](docs/recovery.md)
 
 ## Host compatibility
 
@@ -33,7 +35,7 @@ I didn't want to make a special firmware that only works with WPSD. The idea was
 |---|---|
 | [Pi-Star Classic](https://www.pistar.uk/) | Expected to work with compatible MMDVMHost builds; hardware testing pending. |
 | [Pi-Star OS / MCP](https://www.pistar.uk/beta/) | Tested on the original UHF DVMEGA on December 3, 2026. All five available digital voice modes passed. |
-| WPSD | Tested on the original UHF DVMEGA, including live TX and RX voice in all six modes. |
+| WPSD | Tested on the original UHF DVMEGA, including live TX and RX voice in all six modes. Firmware now included in WPSD's built-in updater. |
 
 | Digital mode | Pi-Star Classic | Pi-Star OS / MCP | Tested WPSD build |
 |---|---|---|---|
@@ -70,9 +72,20 @@ If you're trying this too, back up your hotspot configuration and shut down both
 | RXInvert | 0 |
 | RXOffset / TXOffset | +300 Hz on my board; adjust for your hardware |
 
-Check the MMDVMHost startup log for the HR3.27-MM identity and verify the modes individually. **Do not run the dashboard's modem firmware update during this compatibility test**, since that could replace the custom firmware. Restore the original card's modem configuration before putting it back in its original hotspot.
+Check the MMDVMHost startup log for the HR3.27-MM identity and verify the modes individually. **Do not run Pi-Star MCP's modem firmware update during this compatibility test**, since that could replace the custom firmware. WPSD's integrated HR3.27-MM updater is a separate, supported installation option. Restore the original card's modem configuration before putting it back in its original hotspot.
 
 The original GPIO autoreset bootloader is retained. The [flashing and recovery procedure](docs/recovery.md) uses the AVR Arduino/STK500 workflow that I verified on WPSD. Other distributions may package different reset wrappers or flashing tools.
+
+## Installing on WPSD
+
+If you already use WPSD, this is the easiest way to get the new firmware onto your DVMEGA:
+
+1. Update WPSD to its latest release.
+2. Make sure your modem is the original single-band UHF GPIO DVMEGA.
+3. Use WPSD's built-in modem firmware update feature to install the DVMEGA multimode firmware (HR3.27-MM). Follow the updater's instructions and do not interrupt power during flashing.
+4. Check the modem name and firmware identity after the update, then enable the digital modes you want to use in simplex operation.
+
+The WPSD update makes the new firmware available to install; it doesn't mean the modem has already been reflashed simply because WPSD was updated. The manual HEX download below is still available for other host environments, development and recovery. Only flash firmware intended for your exact hardware. See the [recovery instructions](docs/recovery.md) if needed.
 
 ## Firmware images
 
@@ -292,6 +305,8 @@ firmware made this over-the-air multimode testing possible. We used the
 Lyra-equipped handheld in the bench work and used her project's M17
 frame decoder for the offline link-setup and speech-payload checks.
 [Lyra's DM32-nxdn-p25 firmware on GitHub](https://github.com/donttellmeimcute/DM32-nxdn-p25)
+
+I'd also like to thank the WPSD team for incorporating our multimode firmware into their built-in updater and fixing the modem name display. It's great to see this project become so much easier for other DVMEGA owners to install.
 
 I'd also like to thank the original DVMEGA, MMDVM and MMDVM_HS developers. Without their work, projects like this wouldn't be possible.
 
