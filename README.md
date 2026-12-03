@@ -1,47 +1,80 @@
-# DVMEGA HR3.27-MM multimode firmware
+# DVMEGA HR3.27-MM Multimode Firmware
 
-This AVR backport extends the original **single-band UHF DVMEGA Raspberry
-Pi GPIO hotspot** from three digital voice modes to six. It keeps D-STAR,
-DMR simplex and YSF/C4FM, and adds P25 Phase 1, NXDN4800 and M17. It uses
-the board's ATmega328P and ADF7021 and speaks MMDVM protocol 1 over UART.
-The scope is UHF simplex digital voice. See [what was left out and how
-we fit six modes on the AVR](#what-we-left-out-and-what-we-optimized).
+## Giving an old DVMEGA some new life!
 
-**Six digital voice modes, up from the original three.** The operator
-confirmed live, over-the-air voice in all six modes on the standard
-MMDVMHost image running on the original DVMEGA. This is the release
-image that uses normal host transmit controls.
-[Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode).
+It bothered me that the original DVMEGA was limited to three digital voice modes while newer hotspots could do so much more. So I decided to see what we could actually do with the original hardware.
 
-[Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) ·
-[Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) ·
-[Recovery](docs/recovery.md)
+After a whole lot of reverse engineering, programming, optimizing, flashing and testing, we managed to get **all six digital voice modes working on the original single-band UHF DVMEGA Raspberry Pi GPIO hotspot!**
+
+And yes, that's still using the original ATmega328P and ADF7021. No hardware upgrades required.
+
+| Digital voice mode | Original HR3.26 | HR3.27-MM |
+|---|:---:|:---:|
+| D-STAR | ✅ | ✅ |
+| DMR simplex | ✅ | ✅ |
+| YSF / C4FM | ✅ | ✅ |
+| P25 Phase 1 | ❌ | ✅ |
+| NXDN4800 | ❌ | ✅ |
+| M17 | ❌ | ✅ |
+
+**I've successfully tested transmit and receive voice over the air in all six modes using the standard MMDVMHost release image on WPSD.** This is the normal host-controlled firmware, not the restricted diagnostic build.
+
+### [Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode)
+
+[Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) · [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) · [Recovery](docs/recovery.md)
 
 ## Host compatibility
 
-The firmware targets **MMDVMHost protocol 1**. The intended Raspberry Pi
-host environments include classic Pi-Star, Pi-Star OS with the Pi-Star MCP
-dashboard, and WPSD. Configure the host for the original single-band UHF
-GPIO DVMEGA, simplex operation, and the board's UART at 115200 baud.
+I didn't want to make a special firmware that only works with WPSD. The idea was to keep the standard MMDVM protocol version 1 so the same HEX could work with other MMDVMHost-based hotspot software as well.
 
-| Host environment | Status for this firmware |
+| Host environment | Status |
 |---|---|
-| [Pi-Star](https://www.pistar.uk/) | Intended MMDVMHost configuration. This image has yet to be tested on classic Pi-Star. |
-| [Pi-Star OS with Pi-Star MCP](https://www.pistar.uk/beta/) | Intended MMDVMHost configuration. This image has yet to be tested on Pi-Star OS. |
-| WPSD | Physical flash, UART startup and the on-air tests described below used this host. |
+| [Pi-Star Classic](https://www.pistar.uk/) | Expected to work with compatible MMDVMHost builds; hardware testing pending. |
+| [Pi-Star OS / MCP](https://www.pistar.uk/beta/) | Expected to work with compatible MMDVMHost builds; hardware testing pending. |
+| WPSD | Tested on the original UHF DVMEGA, including live TX and RX voice in all six modes. |
 
-The installed host build and its gateways determine which modes are
-available in the dashboard and on the network. M17 requires an
-M17-capable MMDVMHost build and an appropriate gateway for network use.
-The [Pi-Star OS package list](https://github.com/MW0MWZ/MMDVM_APK)
-does not list an M17 gateway.
+| Digital mode | Pi-Star Classic | Pi-Star OS / MCP | Tested WPSD build |
+|---|---|---|---|
+| D-STAR | Expected | Expected | Tested |
+| DMR simplex | Expected | Expected | Tested |
+| YSF / C4FM | Expected | Expected | Tested |
+| P25 Phase 1 | Expected | Expected | Tested |
+| NXDN4800 | Expected | Expected | Tested |
+| M17 | Host support required | Host support required | Tested |
 
-The AVR HEX uses the original DVMEGA GPIO autoreset bootloader.
-The [verified flashing and recovery path](docs/recovery.md) is the AVR
-Arduino/STK500 workflow exercised on WPSD. Other distributions may
-package different reset wrappers and flash tools.
+The five-mode compatibility expectations are not yet on-air test results. Different MMDVMHost versions may handle configuration packets, modem identification and mode capabilities differently. A dashboard may also restrict which modes it lets you select for a DVMEGA. M17 needs an M17-capable MMDVMHost build and an appropriate gateway for network use; the [Pi-Star OS package list](https://github.com/MW0MWZ/MMDVM_APK) does not list an M17 gateway. The modem firmware itself still includes M17.
+
+The new firmware identifies itself in the MMDVMHost startup log as:
+
+```text
+MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST
+```
+
+It does not start with the old `DVMEGA` prefix. Some MMDVMHost versions use that prefix to select a shorter legacy frequency command rather than the usual hotspot command. See the [upstream MMDVM-Host source](https://github.com/g4klx/MMDVM-Host/blob/master/Modem.cpp). The current host image was tested with WPSD; other host builds still need verification.
+
+### Trying Pi-Star OS / MCP with an existing DVMEGA
+
+Both the Raspberry Pi Zero 2 W and Pi 3 Model B are supported by [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS). I'm planning to test MCP by moving an existing Zero 2 W SD card into the Pi 3 with the DVMEGA attached. No modem reflash should be necessary: the HR3.27-MM firmware lives on the ATmega328P, not on the SD card.
+
+If you're trying this too, back up your hotspot configuration and shut down both Pis before moving the card. Check the new IP address if the dashboard doesn't appear at its old address. Select the original single-band UHF GPIO DVMEGA, turn duplex off, and check the modem settings.
+
+| Setting | Starting point from my working WPSD setup |
+|---|---|
+| Modem | DVMEGA GPIO single UHF |
+| Duplex | Off |
+| UART | `/dev/ttyAMA0` or the appropriate GPIO UART alias |
+| Baud rate | 115200 |
+| TXInvert | 1 |
+| RXInvert | 0 |
+| RXOffset / TXOffset | +300 Hz on my board; adjust for your hardware |
+
+Check the MMDVMHost startup log for the HR3.27-MM identity and verify the modes individually. **Do not run the dashboard's modem firmware update during this compatibility test**, since that could replace the custom firmware. Restore the original card's modem configuration before putting it back in its original hotspot.
+
+The original GPIO autoreset bootloader is retained. The [flashing and recovery procedure](docs/recovery.md) uses the AVR Arduino/STK500 workflow that I verified on WPSD. Other distributions may package different reset wrappers or flashing tools.
 
 ## Firmware images
+
+For normal everyday hotspot use, you want the **Multimode Host** image. The bench image is included for anyone interested in how we tested the firmware, not for regular use.
 
 [Download the stable six-mode HEX and checksum](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode).
 
@@ -51,7 +84,8 @@ package different reset wrappers and flash tools.
 | [Multimode bench HEX](artifacts/dvmega-hr3.27-mm-multimode-bench.hex) | 28,092 B | 1,800 B | Archived six-mode diagnostic with a private transmit arm and a 3.1-second RF burst cap. |
 
 Both are application-only HEX files for the original single-band UHF
-board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
+board. I haven't tested the dual-band DVMEGA, so please don't assume this
+will work on that board. The host image ends at `0x6C1D`, 1,868 bytes below the end of the
 stock application range previously written and verified on the board.
 The bootloader did not expose the fuses. The configured host timeout, normal
 end-of-stream handling, queue flow control, and host and RF edge
@@ -59,6 +93,8 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
 [Stock recovery instructions](docs/recovery.md)
 
 ## From stock firmware to six-mode operation
+
+This all started with a pretty simple question: could we backport the newer MMDVM hotspot firmware to the original DVMEGA? With just 32 KB of flash and 2 KB of RAM, it wasn't going to be a simple recompile. Here is how we got there.
 
 1. **Established stock recovery.** We identified the ATmega328P over the
    original GPIO autoreset jumper, read back the AVR, and compared the
@@ -80,7 +116,7 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
    separately, and Narrow DN needed its own TX polarity correction.
 4. **Tested automatic switching on one combined image.** We enabled all
    six modes at once, set a 3-second WPSD RF hang, and isolated the voice
-   gateways. The operator transmitted one mode at a time. WPSD logged
+   gateways. I transmitted one mode at a time. WPSD logged
    each call and the modem returned to idle scanning after it. The P25
    retest used WPSD's radio-ID lookup override. D-STAR used a
    repeater-routed DV memory on the hotspot's module B.
@@ -91,13 +127,14 @@ watchdogs continue to apply. [SHA-256 checksums](artifacts/SHA256SUMS) ·
    the modem with all six capabilities and ordinary transmit credits.
    The original Pi configuration was backed up before restoring the
    six RF modes and their network services.
-6. **Confirmed live voice on the standard host image.** The operator
-   tested all six modes over the air using normal MMDVMHost operation
+6. **Confirmed live voice on the standard host image.** I tested all six modes over the air using normal MMDVMHost operation
    and confirmed voice in each mode, including M17 downlink audio.
 
 [Chronological engineering log](docs/development-log.txt)
 
 ## What we left out and what we optimized
+
+One thing I realized early on was that there was no reason to reserve a large buffer for every digital mode at once. It's a simplex hotspot, so it's only handling one voice mode at a time anyway. Why not reuse that memory?
 
 The build leaves out **POCSAG paging, analog FM, AX.25 packet radio and
 duplex operation**. Those features are outside the six-mode UHF simplex
@@ -124,6 +161,8 @@ modes alongside the original bootloader, we made these changes:
 - The AVR build uses **size optimization, link-time optimization and
   unused-section removal**. [Build rules](firmware/Makefile)
 
+Here's the part I really like: **the new six-mode firmware is 1,868 bytes smaller than the original three-mode firmware!**
+
 The resulting host HEX occupies **27,678 bytes of application flash**
 and **1,791 bytes of static SRAM**. That leaves 257 bytes of SRAM before
 runtime stack use. The flash image fits 1,868 bytes below the verified
@@ -131,7 +170,9 @@ HR3.26 application end. [Memory and validation details](docs/test-methods.md#sta
 
 ## What worked over the air
 
-The operator confirmed end-to-end live voice on the **standard
+I didn't want to just compile some firmware and call it a success. I wanted to actually use it.
+
+I confirmed end-to-end live voice on the **standard
 MMDVMHost release image** in D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1,
 NXDN4800, and M17. The table records the earlier diagnostic runs.
 WPSD supplied the combined-bench uplink durations and BER.
@@ -142,7 +183,7 @@ WPSD supplied the combined-bench uplink durations and BER.
 | DMR simplex | 10.6 s, 0.4% BER | Clear TG 91 voice on the combined bench and on the dedicated live WPSD bench |
 | YSF/C4FM | Wide V/D-1, 6.8 s, 0.6% BER | Audible Wide V/D-1 and clear corrected Narrow DN on dedicated YSF benches |
 | P25 Phase 1 | 9.9 s, 2.8% BER | About one second of voice on the corrected P25 bench |
-| NXDN4800 | 8.2 s, 2.2% BER | Operator confirmed downlink reception on the dedicated NXDN bench |
+| NXDN4800 | 8.2 s, 2.2% BER | Confirmed downlink reception on the dedicated NXDN bench |
 | M17 | CAN 0, 11.3 s, 0.9% BER | RX indication only during the bench replays |
 
 For M17, we tried raw-frame replay, WPSD-regenerated frames, independently
@@ -151,9 +192,7 @@ change. The local Lyra decoder recovered a valid link setup and all 48
 speech payloads from the reference stream. Codec2 decoded 1.92 seconds of
 non-silent audio locally. On the physical bench, four separate bursts
 totaled 10.13 seconds of modem-reported airtime and produced four RX
-indications with no audio during those early tests. The operator later
-confirmed M17 downlink voice on the standard host image. The cause of the
-earlier silent receptions remains unknown. [Standard host voice validation](docs/test-methods.md#on-air-voice-validation)
+indications with no audio during those early tests. I later confirmed M17 downlink voice on the standard host image. I still don't know exactly why those earlier bench transmissions were silent, so I've left that information in the documentation. [Standard host voice validation](docs/test-methods.md#on-air-voice-validation)
 
 ## Voice headers and mode-specific tests
 
@@ -169,10 +208,14 @@ decodable frames.
 
 ## Equipment and validation boundaries
 
+### My testing setup
+
+For anyone wondering what I used to test this, here's the hardware and software setup.
+
 | Environment | What it established |
 |---|---|
 | Original UHF DVMEGA on a Raspberry Pi 3 Model B Rev 1.2, WPSD MMDVMHost `20261128_WPSD`, 115200 baud on `/dev/ttyAMA0` | Bootloader signature, application flash verification, real WPSD UART communications, mode scanning and the physical radio tests above |
-| Operator's mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice checks across all six modes. Bench tests used 438.800 MHz simplex with +300 Hz modem offsets. |
+| My mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice checks across all six modes. Bench tests used 438.800 MHz simplex with +300 Hz modem offsets. |
 | TinySA Ultra+ with an antenna | Qualitative RF activity only. Absolute power, deviation and spectral emissions remain unmeasured. |
 | Debian 13 x86-64 LXC, AVR-GCC 7.3.0, ASan/UBSan, simavr and the WPSD host under QEMU | Reproducible builds, 21 native regression targets, modeled register and latch transitions, host-loss recovery and offline Codec2 checks |
 
@@ -180,16 +223,15 @@ On the standard host image, the AVR simulation accepted an uninterrupted
 10.855-second M17 sequence and observed one return to RX followed by a
 PA-off register write. The actual modem accepted an equivalent
 10.856-second sequence and returned to idle with RF power commanded off.
-The operator separately confirmed live on-air voice in all six modes on
-the standard host image, including M17 downlink audio. Calibrated RF
-measurements and physical latch-edge timing remain open.
+I separately confirmed live on-air voice in all six modes on
+the standard host image, including M17 downlink audio. I haven't made calibrated RF power, deviation, spectral emissions or physical latch-edge timing measurements. I'm sharing what I've actually tested, not claiming that every aspect of the modem has been measured.
 [On-board host-image validation](docs/test-methods.md#on-board-host-image-validation) · [On-air voice validation](docs/test-methods.md#on-air-voice-validation)
 
 ## WPSD observations after the flash
 
 Repeated M17 calls on reflector module C appeared as incoming network
 traffic in WPSD both before and after the new image was flashed. The logs
-showed zero matching RF uplinks. The operator disabled M17 and M17
+showed zero matching RF uplinks. I disabled M17 and M17
 networking while investigating, and the calls stopped reaching the
 hotspot.
 
@@ -206,6 +248,8 @@ MMDVMHost's protocol startup log, `MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`.
 [Post-flash observations](docs/test-methods.md#post-flash-wpsd-observations)
 
 ## Rebuild and verify
+
+For anyone who wants to experiment with the source or compile the firmware themselves, here's how to reproduce the release.
 
 Use AVR-GCC 7.3.0 and its accompanying AVR binutils. With the Arduino AVR
 toolchain in `PATH`:
@@ -236,18 +280,26 @@ and `physical-shadow` targets are compile-only.
 
 ## Acknowledgments
 
-Thank you to **Lyra (`donttellmeimcute`)**. Her modified Baofeng DM-32UV
+I'd especially like to thank **Lyra (`donttellmeimcute`)** for her excellent work on the DM-32UV. Her modified Baofeng DM-32UV
 firmware made this over-the-air multimode testing possible. We used the
 Lyra-equipped handheld in the bench work and used her project's M17
 frame decoder for the offline link-setup and speech-payload checks.
 [Lyra's DM32-nxdn-p25 firmware on GitHub](https://github.com/donttellmeimcute/DM32-nxdn-p25)
 
+I'd also like to thank the original DVMEGA, MMDVM and MMDVM_HS developers. Without their work, projects like this wouldn't be possible.
+
 The DVMEGA modem code is based on MMDVM_HS. The source retains upstream
 copyright and license notices. [GPL license](firmware/LICENCE)
 
+## Final thoughts
+
+One of my favorite things about amateur radio is seeing what we can do with hardware that already exists. Just because it's older doesn't mean it's obsolete. We managed to double the number of digital voice modes and make the firmware smaller in the process. Not bad for a little 8-bit processor with 2 KB of RAM!
+
+Hopefully this gives some of those older DVMEGA boards sitting in drawers a reason to come back out. If you try this on classic Pi-Star or MCP, I'd love to hear how it works. Feel free to open an issue with your results.
+
 ## Support development
 
-If you find this project useful and would like to support my continued amateur radio software and firmware development, voluntary contributions are appreciated. Support is entirely optional.
+I enjoy working on amateur radio software and firmware projects and sharing them with the ham community. If you find this useful and would like to support my continued development, contributions are always appreciated, but never expected or required.
 
 [![Support me on Ko-fi](https://ko-fi.com/img/githubbutton_sm.svg)](https://ko-fi.com/mjwgeek)
 
