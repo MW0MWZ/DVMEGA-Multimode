@@ -194,7 +194,7 @@ change. The local Lyra decoder recovered a valid link setup and all 48
 speech payloads from the reference stream. Codec2 decoded 1.92 seconds of
 non-silent audio locally. On the physical bench, four separate bursts
 totaled 10.13 seconds of modem-reported airtime and produced four RX
-indications with no audio during those early tests. I later confirmed M17 downlink voice on the standard host image. I still don't know exactly why those earlier bench transmissions were silent, so I've left that information in the documentation. [Standard host voice validation](docs/test-methods.md#on-air-voice-validation)
+indications with no audio during those early tests. I later confirmed M17 downlink voice on the standard host image. It turns out the earlier silent receptions were caused by an issue in the Baofeng DM-32UV firmware, not the DVMEGA. Lyra (`donttellmeimcute`) fixed it in her [multimode firmware](https://github.com/donttellmeimcute/DM32-nxdn-p25), and M17 downlink audio was confirmed working. Thanks, Lyra! [Standard host voice validation](docs/test-methods.md#on-air-voice-validation)
 
 ## Voice headers and mode-specific tests
 
