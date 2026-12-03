@@ -185,7 +185,11 @@ live MMDVMHost startup log identified protocol 1 and
 `MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST`. Separately, the Configuration
 page uses `dvmpis` as the hardware profile identifier for the single-band
 70 cm DV-Mega Raspberry Pi GPIO HAT. The saved display value and the
-hardware profile were left in place.
+hardware profile were left in place during the original tests.
+
+**Resolved upstream:** WPSD subsequently fixed the dashboard modem name
+issue. The operator confirmed that the dashboard now displays the correct
+modem name. No change to the DVMEGA firmware was required for this fix.
 
 ### Stale TX dashboard badge and local fix
 
