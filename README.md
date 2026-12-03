@@ -19,6 +19,8 @@ And yes, that's still using the original ATmega328P and ADF7021. No hardware upg
 
 **I've successfully tested transmit and receive voice over the air in all six modes using the standard MMDVMHost release image on WPSD.** This is the normal host-controlled firmware, not the restricted diagnostic build.
 
+**Pi-Star OS / MCP is now tested and working too!** I tested all five modes available in MCP on the original DVMEGA. M17 is still included in the modem firmware, but wasn't tested with MCP because the installed host doesn't support it.
+
 ### [Download the stable six-mode firmware](https://github.com/mjwgeek/DVMEGA-Multimode/releases/tag/hr3.27-mm-six-mode)
 
 [Host compatibility](#host-compatibility) · [Images](#firmware-images) · [Development](#from-stock-firmware-to-six-mode-operation) · [Mode results](#what-worked-over-the-air) · [Voice headers and YSF profiles](docs/voice-framing.md) · [Build](#rebuild-and-verify) · [Recovery](docs/recovery.md)
@@ -30,19 +32,19 @@ I didn't want to make a special firmware that only works with WPSD. The idea was
 | Host environment | Status |
 |---|---|
 | [Pi-Star Classic](https://www.pistar.uk/) | Expected to work with compatible MMDVMHost builds; hardware testing pending. |
-| [Pi-Star OS / MCP](https://www.pistar.uk/beta/) | Expected to work with compatible MMDVMHost builds; hardware testing pending. |
+| [Pi-Star OS / MCP](https://www.pistar.uk/beta/) | Tested on the original UHF DVMEGA on December 3, 2026. All five available digital voice modes passed. |
 | WPSD | Tested on the original UHF DVMEGA, including live TX and RX voice in all six modes. |
 
 | Digital mode | Pi-Star Classic | Pi-Star OS / MCP | Tested WPSD build |
 |---|---|---|---|
-| D-STAR | Expected | Expected | Tested |
-| DMR simplex | Expected | Expected | Tested |
-| YSF / C4FM | Expected | Expected | Tested |
-| P25 Phase 1 | Expected | Expected | Tested |
-| NXDN4800 | Expected | Expected | Tested |
-| M17 | Host support required | Host support required | Tested |
+| D-STAR | Expected | Tested | Tested |
+| DMR simplex | Expected | Tested | Tested |
+| YSF / C4FM | Expected | Tested | Tested |
+| P25 Phase 1 | Expected | Tested | Tested |
+| NXDN4800 | Expected | Tested | Tested |
+| M17 | Host support required | Not available in tested host build | Tested |
 
-The five-mode compatibility expectations are not yet on-air test results. Different MMDVMHost versions may handle configuration packets, modem identification and mode capabilities differently. A dashboard may also restrict which modes it lets you select for a DVMEGA. M17 needs an M17-capable MMDVMHost build and an appropriate gateway for network use; the [Pi-Star OS package list](https://github.com/MW0MWZ/MMDVM_APK) does not list an M17 gateway. The modem firmware itself still includes M17.
+Classic Pi-Star still needs hardware testing. The MCP results, on the other hand, are from actual testing on my original DVMEGA, not just an assumption based on protocol compatibility. Different MMDVMHost versions may handle configuration packets, modem identification and mode capabilities differently. A dashboard may also restrict which modes it lets you select for a DVMEGA. M17 needs an M17-capable MMDVMHost build and an appropriate gateway for network use; the [Pi-Star OS package list](https://github.com/MW0MWZ/MMDVM_APK) does not list an M17 gateway. The modem firmware itself still includes M17. Since it already works on WPSD, I expect it would work with an M17-capable MCP host as well, but that has not been tested.
 
 The new firmware identifies itself in the MMDVMHost startup log as:
 
@@ -50,11 +52,11 @@ The new firmware identifies itself in the MMDVMHost startup log as:
 MMDVM_HS DVMEGA HR3.27-MM MULTIMODE HOST
 ```
 
-It does not start with the old `DVMEGA` prefix. Some MMDVMHost versions use that prefix to select a shorter legacy frequency command rather than the usual hotspot command. See the [upstream MMDVM-Host source](https://github.com/g4klx/MMDVM-Host/blob/master/Modem.cpp). The current host image was tested with WPSD; other host builds still need verification.
+It does not start with the old `DVMEGA` prefix. Some MMDVMHost versions use that prefix to select a shorter legacy frequency command rather than the usual hotspot command. See the [upstream MMDVM-Host source](https://github.com/g4klx/MMDVM-Host/blob/master/Modem.cpp). The current host image has now been tested with both WPSD and Pi-Star OS / MCP.
 
 ### Trying Pi-Star OS / MCP with an existing DVMEGA
 
-Both the Raspberry Pi Zero 2 W and Pi 3 Model B are supported by [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS). I'm planning to test MCP by moving an existing Zero 2 W SD card into the Pi 3 with the DVMEGA attached. No modem reflash should be necessary: the HR3.27-MM firmware lives on the ATmega328P, not on the SD card.
+Both the Raspberry Pi Zero 2 W and Pi 3 Model B are supported by [Pi-Star OS](https://github.com/MW0MWZ/Pi-Star_OS). I tested MCP on the Pi 3 with the original DVMEGA attached, using the SD-card swap approach from my Zero 2 W. D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800 all passed. M17 was unavailable in the host and therefore not tested. No modem reflash is needed just to change the host operating system: the HR3.27-MM firmware lives on the ATmega328P, not on the SD card.
 
 If you're trying this too, back up your hotspot configuration and shut down both Pis before moving the card. Check the new IP address if the dashboard doesn't appear at its old address. Select the original single-band UHF GPIO DVMEGA, turn duplex off, and check the modem settings.
 
@@ -215,6 +217,7 @@ For anyone wondering what I used to test this, here's the hardware and software 
 | Environment | What it established |
 |---|---|
 | Original UHF DVMEGA on a Raspberry Pi 3 Model B Rev 1.2, WPSD MMDVMHost `20261128_WPSD`, 115200 baud on `/dev/ttyAMA0` | Bootloader signature, application flash verification, real WPSD UART communications, mode scanning and the physical radio tests above |
+| Original UHF DVMEGA on Raspberry Pi 3 Model B, Pi-Star OS / MCP (December 3, 2026) | All five available modes tested successfully: D-STAR, DMR simplex, YSF/C4FM, P25 Phase 1 and NXDN4800. M17 unavailable in the tested host. |
 | My mode-capable handhelds, including a Baofeng DM-32UV with Lyra firmware for M17 | Live voice checks across all six modes. Bench tests used 438.800 MHz simplex with +300 Hz modem offsets. |
 | TinySA Ultra+ with an antenna | Qualitative RF activity only. Absolute power, deviation and spectral emissions remain unmeasured. |
 | Debian 13 x86-64 LXC, AVR-GCC 7.3.0, ASan/UBSan, simavr and the WPSD host under QEMU | Reproducible builds, 21 native regression targets, modeled register and latch transitions, host-loss recovery and offline Codec2 checks |
@@ -295,7 +298,7 @@ copyright and license notices. [GPL license](firmware/LICENCE)
 
 One of my favorite things about amateur radio is seeing what we can do with hardware that already exists. Just because it's older doesn't mean it's obsolete. We managed to double the number of digital voice modes and make the firmware smaller in the process. Not bad for a little 8-bit processor with 2 KB of RAM!
 
-Hopefully this gives some of those older DVMEGA boards sitting in drawers a reason to come back out. If you try this on classic Pi-Star or MCP, I'd love to hear how it works. Feel free to open an issue with your results.
+Hopefully this gives some of those older DVMEGA boards sitting in drawers a reason to come back out. Now that WPSD and MCP have both passed hardware testing, classic Pi-Star is next on my compatibility list. If you try this on any of these hosts, I'd love to hear how it works. Feel free to open an issue with your results.
 
 ## Support development
 
