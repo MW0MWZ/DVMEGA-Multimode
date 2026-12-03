@@ -182,5 +182,9 @@ DN decode and full-rate data remain outside the confirmed results.
 - The operator subsequently **confirmed M17 downlink voice** on
   the DVMEGA running the standard MMDVMHost release image as part of
   the six-mode live voice checks. [On-air voice validation](test-methods.md#on-air-voice-validation)
+- The operator later clarified that the silent handheld receptions were
+  caused by a bug in the DM-32UV firmware, fixed by Lyra in her
+  [multimode firmware](https://github.com/donttellmeimcute/DM32-nxdn-p25).
+  The earlier silent bench observations are retained for the development record.
 
 [M17 RX](../firmware/M17RX.cpp) · [M17 TX](../firmware/M17TX.cpp)
