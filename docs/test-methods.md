@@ -79,6 +79,8 @@ handheld's audio decoder timing remain unmeasured. Those tests do not
 establish successful M17 audio or distinguish RF acquisition from handset
 audio routing.
 
+**Later clarification:** The operator confirmed that the earlier silent M17 receptions were due to a bug in the Baofeng DM-32UV handheld firmware, which Lyra (`donttellmeimcute`) subsequently fixed in her [multimode firmware](https://github.com/donttellmeimcute/DM32-nxdn-p25). Audible M17 downlink voice was confirmed on the standard DVMEGA host image after the handheld-side fix. The original bench observations above are retained as historical test results.
+
 <a id="standard-wpsd-host-image"></a>
 
 ## Standard MMDVMHost image
