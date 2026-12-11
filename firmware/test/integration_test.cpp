@@ -34,6 +34,7 @@ static void test(){
  assert(modemScanSelect(5));output.clear();uint8_t scanSync[48]={0xcd,0xf5,0x90};for(auto b:scanSync)for(int i=7;i>=0;i--)modemRxBit((b>>i)&1);assert(modemDecoded());status(5);assert(!scan.tick(3000));modemRxReset();assert(!modemDecoded());assert(modemHostMode()==0);send(3,{0});ack(3);
  puts("six-mode idle scan, timer rollover, explicit selection, TX preemption, decode lock and overflow recovery PASS");
  send(3,{5});ack(3);output.clear();uint8_t sync[48]={0xcd,0xf5,0x90};for(auto b:sync)for(int i=7;i>=0;i--)modemRxBit((b>>i)&1);assert(output.size()==52&&output[2]==0x40);send(3,{0});nak(3,5);
+ for(uint8_t c=0x1c;c<=0x1e;c++){send(c,{0});assert(output.empty());}
  puts("parser bounds, recovery, config atomicity, frequency endian, P25/NXDN/M17, backpressure and NXDN RX framing PASS");
 }
 int main(){test();}

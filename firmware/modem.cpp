@@ -263,7 +263,10 @@ static uint8_t data(uint8_t c,const uint8_t*p,uint8_t n){
  if(!transportReleaseData())return 5;
 #endif
  return e;}
-static void dispatch(){uint8_t c=input[2],n=len-3;const uint8_t*p=input+3;uint8_t e=0;switch(c){case 0:if(n)ack(c,4);else version();return;case 1:if(n)ack(c,4);else status();return;case 2:e=config(p,n);break;case 3:e=setMode(p,n);break;case 4:e=freq(p,n);break;case 0x90:case 0x91:return;
+static void dispatch(){uint8_t c=input[2],n=len-3;const uint8_t*p=input+3;uint8_t e=0;switch(c){case 0:if(n)ack(c,4);else version();return;case 1:if(n)ack(c,4);else status();return;case 2:e=config(p,n);break;case 3:e=setMode(p,n);break;case 4:e=freq(p,n);break;case 0x90:case 0x91:
+ // DMR start, short LC and abort: duplex only. A simplex MMDVM_HS drops
+ // them without a reply, and the host sends short LC on every RF header.
+ case 0x1c:case 0x1d:case 0x1e:return;
  default:
  e=data(c,p,n);
  if(e)ack(c,e);
