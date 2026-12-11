@@ -76,7 +76,7 @@ ISR(RF_CLOCK_IRQ){
  bool bit=false;uint8_t ev=rfEdge.edge(rfClockLevel(),rfDataLevel(),txService.clock,bit);
  if(!ev)return;
  ++edgeCount;
- if(!dispatchRfTransition<RadioPins>(bus,ev,bit,fourFsk,modemInvertTX())){failISR();return;}
+ if(!dispatchRfTransition<RadioPins>(bus,ev,bit,fourFsk,modemTxPinInvert())){failISR();return;}
  if(ev&RfEdge::RX_BIT){if(!txService.clock.busy())bits.push(bit);}
 
 }
@@ -226,9 +226,7 @@ int main(){
        }
      }
    }
-   if(receiving&&!transportBusy()){if(bits.failed()){stopRX();modemRxReset();advanceRF(ms);}else{bool invert=modemInvertRX();
-     if(modemActiveMode()==2)invert=!invert;
-     if(modemActiveMode()==3&&!modemLowYSF())invert=!invert;
+   if(receiving&&!transportBusy()){if(bits.failed()){stopRX();modemRxReset();advanceRF(ms);}else{bool invert=modemRxInvert();
      bool bit;
      for(uint8_t i=0;i<16&&bits.pop(bit);i++)modemRxBit(bit^invert);}}
  }

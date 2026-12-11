@@ -20,8 +20,8 @@ bool modemDecoded();
 bool modemCanScan();
 uint8_t modemEnabled();
 bool modemLowYSF();
-bool modemInvertRX();
-bool modemInvertTX();
+bool modemTxPinInvert();
+bool modemRxInvert();
 bool modemScanSelect(uint8_t mode);
 void modemRxReset();
 

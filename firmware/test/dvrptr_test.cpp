@@ -28,7 +28,7 @@ int main(){
  feed({0xd0,1,0,0x11,0,0x0b});frame(0x11,0x91);
  assert(memcmp(&out[4],"\x61\x32" "DV-MEGA R3.26A",16)==0);
  assert(modemProtocol()==2&&modemActiveMode()==1&&modemRxHz()==435000000UL);
- assert(!modemInvertRX()&&modemInvertTX());
+ assert(modemActiveMode()==1&&!modemTxPinInvert()&&!modemRxInvert());
  // MMDVM frames are ignored once DV-RPTR has latched.
  feed({0xe0,3,0});assert(out.empty());feed({0xe0,3,1});assert(out.empty());
  puts("DV-RPTR handshake, version reply, CRC and protocol latch PASS");

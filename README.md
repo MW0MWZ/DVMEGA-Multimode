@@ -87,8 +87,9 @@ MMDVM-Host: set a 2 m or a 70 cm frequency, and the modem switches.
   across 2 m and 70 cm is refused.
 - A POCSAG frequency may be in the other band: the modem changes radio for
   the pages, and back afterwards.
-- `RXInvert` and `TXInvert` apply to both radios. The stock firmware uses
-  the same polarity on both bands, and so does this one.
+- `RXInvert` and `TXInvert` are ignored: the radio is on the board, so the
+  polarity is fixed, as in the stock firmware. D-Star is non-inverted; every
+  other mode is inverted. It is the same on both bands.
 
 > **2 m is untested on air.** It follows the stock firmware's VHF register
 > settings and radio selection, and passes the native tests, but has not
@@ -209,8 +210,7 @@ On an Arduino Mega, `UARTPort` is the Mega's USB serial port, usually
 Then set your frequencies and enable the modes you want as usual.
 
 dPMR needs an MMDVM-Host with dPMR support. It uses the NXDN radio
-settings (both are 4FSK at 2400 symbols/s) and NXDN's `RXInvert` and
-`TXInvert` behaviour.
+settings (both are 4FSK at 2400 symbols/s).
 
 ## Building
 

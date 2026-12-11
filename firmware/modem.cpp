@@ -35,7 +35,7 @@ alignas(CDStarTX) alignas(CDMRDMOTX) alignas(CYSFTX) alignas(CP25TX) alignas(CNX
 static uint8_t mode=0, enabled=0, delay=0, color=0;
 static uint8_t txLevels[8]={128,128,128,128,128,128,128,128}, rfPower=255;
 static uint16_t rfGeneration=0;
-static bool configured=false, freqSet=false, decoded=false, scanning=false, lowYSF=false, invertRX=false, invertTX=false;
+static bool configured=false, freqSet=false, decoded=false, scanning=false, lowYSF=false;
 static uint32_t rxHz,txHz,bitCount;
 static uint32_t rxReg,txReg;
 // POCSAG (mode 6) transmits on its own frequency; pocReg 0 means unusable.
@@ -156,8 +156,12 @@ bool modemDecoded(){return decoded;}
 bool modemCanScan(){return configured&&freqSet&&!decoded&&!pending()&&!m_tx&&(mode==0||scanning);}
 uint8_t modemEnabled(){return enabled;}
 bool modemLowYSF(){return lowYSF;}
-bool modemInvertRX(){return invertRX;}
-bool modemInvertTX(){return invertTX;}
+// Fixed polarity, as stock HR3.26: the radio is on the board, so the host's
+// RXInvert and TXInvert are ignored. D-Star is non-inverted both ways; every
+// other mode is inverted. TX: on the data pin. RX: DMR and YSF Wide (stock
+// register sets) here; the other modes' register sets invert in the chip.
+bool modemTxPinInvert(){return mode!=1;}
+bool modemRxInvert(){return mode==2||(mode==3&&!lowYSF);}
 uint8_t modemTxLevel(){return mode>=1&&mode<=8?txLevels[mode-1]:0;}
 uint8_t modemRFPower(){return rfPower;}
 bool modemScanSelect(uint8_t m){if(!modemCanScan()||!m||!allowed(m,enabled))return false;select(m);scanning=true;return true;}
@@ -226,7 +230,7 @@ static uint8_t setMode(const uint8_t*p,uint8_t n){uint8_t m=p[0];
 static uint8_t config(const uint8_t*p,uint8_t n){bool c=n>3&&(p[3]==98||p[3]==99);uint8_t en=uint8_t(p[1]|((n>23&&(p[23]&1))?0x80:0));if(n<7||p[2]>50||p[6]>15||(p[1]&~0x7f)||(!c&&(p[3]==6||!allowed(p[3],en))))return 4;if(!c&&!(p[0]&0x80))return 6;if(txBusy())return 5;lost();
  enabled=en;delay=p[2];
  static const uint8_t at[7]={9,10,11,12,15,17,21};
- color=p[6];lowYSF=p[0]&8;invertRX=p[0]&1;invertTX=p[0]&2;for(uint8_t i=0;i<7;i++)txLevels[i]=n>at[i]?p[at[i]]:128;txLevels[7]=n>24?p[24]:txLevels[4];configured=true;select(c?0:p[3]);return 0;}
+ color=p[6];lowYSF=p[0]&8;for(uint8_t i=0;i<7;i++)txLevels[i]=n>at[i]?p[at[i]]:128;txLevels[7]=n>24?p[24]:txLevels[4];configured=true;select(c?0:p[3]);return 0;}
 // RX and TX may differ, as stock allows: MMDVMHost applies RXOffset and
 // TXOffset separately. Each must be in the UHF chip's range.
 // RX and TX must be on the same radio: one ADF7021 does both.
@@ -280,7 +284,7 @@ static void dvLatch(){
  // Stock boots in D-Star on 435.000 MHz and ignores the host's inversion,
  // delay and levels. Polarity here is the on-air-verified D-Star setup
  // (RXInvert=0, TXInvert=1); delay 33 gives about the stock 0.58 s lead-in.
- proto=2;configured=true;enabled=1;delay=33;color=0;lowYSF=false;invertRX=false;invertTX=true;
+ proto=2;configured=true;enabled=1;delay=33;color=0;lowYSF=false;
  if(!freqSet)tune(435000000UL,435000000UL);
  select(1);
 }
