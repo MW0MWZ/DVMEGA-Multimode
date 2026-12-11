@@ -1,6 +1,6 @@
 #pragma once
 #include "tx_clock.h"
-// Candidate ADF7021 clock-edge handoff. All state transitions outside edge()
+// ADF7021 clock-edge handoff. All state transitions outside edge()
 // must be made with RF IRQ excluded. Events do not themselves drive GPIO.
 class RfEdge {
 public:
@@ -31,7 +31,7 @@ public:
    // the last dibit if necessary; only latch RX once its word is staged.
    if(four&&odd){data=false;odd=false;return TX_BIT;}
    if(!rxStaged){fault(q);return FAULT;}
-   // Queue tail completion is now tied to the candidate RF latch event.
+   // Queue tail completion is tied to the RF latch event.
    if(!q.completeTail()){fault(q);return FAULT;}
    state=RX;rxStaged=false;return RX_LATCH;
  }

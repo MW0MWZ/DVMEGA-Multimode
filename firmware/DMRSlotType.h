@@ -30,7 +30,6 @@ public:
 private:
 
   uint8_t  decode2087(const uint8_t* data) const;
-  uint32_t getSyndrome1987(uint32_t pattern) const;
 };
 
 #endif

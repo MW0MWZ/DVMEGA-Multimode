@@ -22,8 +22,8 @@
 #include "Globals.h"
 #include "DMRDMOTX.h"
 
-// PR FILL pattern
-const uint8_t PR_FILL[] =
+// PR FILL pattern (in flash: 39 bytes of RAM on the Uno)
+const uint8_t PR_FILL[] PROGMEM =
         {0x63U, 0xEAU, 0x00U, 0x76U, 0x6CU, 0x76U, 0xC4U, 0x52U, 0xC8U, 0x78U,
          0x09U, 0x2DU, 0xB8U, 0x79U, 0x27U, 0x57U, 0x9BU, 0x31U, 0xBCU, 0x3EU,
          0xEAU, 0x45U, 0xC3U, 0x30U, 0x49U, 0x17U, 0x93U, 0xAEU, 0x8BU, 0x6DU,
@@ -62,7 +62,7 @@ void CDMRDMOTX::process()
           m_poBuffer[i] = m_fifo.get();
 
         for (unsigned int i = 0U; i < 39U; i++)
-          m_poBuffer[i + DMR_FRAME_LENGTH_BYTES] = PR_FILL[i];
+          m_poBuffer[i + DMR_FRAME_LENGTH_BYTES] = pgm_read_byte(&PR_FILL[i]);
 
         m_poLen = 72U;
       }

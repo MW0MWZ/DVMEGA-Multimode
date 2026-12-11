@@ -11,9 +11,10 @@ class ModeScan {
    if(!running||last!=active){since=now;last=active;running=true;if(active)return false;}
    else if(active&&uint16_t(now-since)<(active==2?400:200))return false;
    uint8_t next=active;
-   for(uint8_t i=0;i<6;i++){
-     next=next==7?1:next==5?7:next+1;
-     uint8_t mask=next==7?0x40:uint8_t(1U<<(next-1));
+   // 1-5, 7 (M17), 8 (dPMR); 6 (POCSAG) transmits only.
+   for(uint8_t i=0;i<7;i++){
+     next=next==8?1:next==5?7:next+1;
+     uint8_t mask=uint8_t(1U<<(next-1));
      if(modemEnabled()&mask){since=now;if(next==active)return false;last=next;return modemScanSelect(next);}
    }
    return false;

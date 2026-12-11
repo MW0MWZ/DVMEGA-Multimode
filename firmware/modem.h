@@ -8,6 +8,8 @@ void modemRxBit(bool bit);
 void modemOutput(uint8_t byte);
 uint32_t modemBits();
 uint32_t modemRxHz();
+// The boot probe found the VHF radio (dual-band board).
+void modemSetVHF(bool present);
 uint32_t modemTxHz();
 uint32_t modemRxReg();
 uint32_t modemTxReg();
@@ -35,6 +37,6 @@ uint8_t modemRFPower();
 // Valid status poll event and fail-closed reset to idle on host loss.
 void modemHostLost();
 
-#ifdef RX_GPIO_EXPERIMENT
-constexpr uint8_t RX_DIAGNOSTICS_COMMAND = 0xD0;
-#endif
+// Host protocol latched by the first valid frame: 0 none yet, 1 MMDVM, 2 DV-RPTR.
+uint8_t modemProtocol();
+

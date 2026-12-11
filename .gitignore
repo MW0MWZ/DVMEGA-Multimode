@@ -5,3 +5,7 @@
 /rebuilt.hex
 /firmware/multimode-host.hex
 /rebuilt-bench.hex
+/firmware/multimode-host.elf
+/firmware/multimode-host.map
+/firmware/build/
+/firmware/multimode-host.dis

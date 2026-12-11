@@ -19,11 +19,7 @@ Boston, MA  02110-1301, USA.
 */
 
 #include "SerialRB.h"
-#if defined(TX_BENCH_MODE) && TX_BENCH_MODE != 0 && TX_BENCH_MODE != 4
-static uint8_t queue[CSerialRB::DEFAULT_CAPACITY];
-#else
 static uint8_t queue[CSerialRB::P25_CAPACITY];
-#endif
 
 CSerialRB::CSerialRB(uint16_t length) :
 m_length(length <= sizeof(queue) ? length : sizeof(queue)),

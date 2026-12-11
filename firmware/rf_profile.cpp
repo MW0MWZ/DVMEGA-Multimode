@@ -1,7 +1,9 @@
 #include "rf_profile.h"
-bool uhfReg0(uint32_t hz,bool rx,uint32_t& word){
- if(hz<420000000UL||hz>450000000UL)return false;
- constexpr uint32_t pfd=7372800UL;
+bool adfReg0(uint32_t hz,bool rx,uint32_t& word){
+ uint32_t pfd;
+ if(hz>=VHF_MIN_HZ&&hz<=VHF_MAX_HZ)pfd=3686400UL;
+ else if(hz>=UHF_MIN_HZ&&hz<=UHF_MAX_HZ)pfd=7372800UL;
+ else return false;
  uint32_t f=hz-(rx?100000UL:0UL),n=f/pfd,r=f%pfd;
  uint16_t frac=0;
  // 15-bit fractional divider, round to nearest, without 64-bit arithmetic.

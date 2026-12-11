@@ -23,7 +23,7 @@ public:
  void setProducerIdle(bool idle){producerIdle=idle;}
  bool start(){if(state!=PRIMING||!queued())return false;state=RUNNING;return true;}
  // Falling edge supplies the next bit. Two extra edges after final bit
- // are a conservative dry-run drain model, NOT validated RF latch timing.
+ // are a conservative drain; the RX latch (completeTail) normally ends it.
  bool edge(bool& bit){if(state==TAIL){if(++tailEdges>=2)state=COMPLETE;return false;}if(state!=RUNNING)return false;uint8_t t=tail;if(t==head){if(done||producerIdle){state=TAIL;tailEdges=0;}else state=FAULT;return false;}bit=(data[t>>3]&bitMask(t))!=0;tail=uint8_t(t+1);return true;}
  // Physical RX latch replaces the two synthetic tail edges.
  bool completeTail(){if(state!=TAIL)return false;state=COMPLETE;return true;}

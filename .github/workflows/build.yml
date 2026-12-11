@@ -1,0 +1,103 @@
+# Copyright (C) 2026 MW0MWZ
+# SPDX-License-Identifier: GPL-2.0-only
+# Build and test the firmware; on a version tag (v*) publish a GitHub
+# release with the images attached (or replace them, if the tag was moved). Only changes under firmware/ start a
+# build (GitHub does not apply path filters to tag pushes).
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+    paths: ['firmware/**']
+  pull_request:
+    paths: ['firmware/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push to the same branch or pull request cancels the run it
+# replaces; tag (release) runs always finish.
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.ref, 'refs/tags/') }}
+
+env:
+  # Arduino's AVR-GCC 7.3.0, checked against Arduino's package index.
+  AVR_GCC_URL: https://downloads.arduino.cc/tools/avr-gcc-7.3.0-atmel3.6.1-arduino7-x86_64-pc-linux-gnu.tar.bz2
+  AVR_GCC_SHA256: bd8c37f6952a2130ac9ee32c53f6a660feb79bee8353c8e289eb60fdcefed91e
+
+jobs:
+  firmware:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Toolchain cache
+        id: tc
+        uses: actions/cache@v6
+        with:
+          path: avr
+          key: avr-gcc-${{ env.AVR_GCC_SHA256 }}
+      - name: Fetch AVR-GCC 7.3.0 (unpacks to avr/)
+        if: steps.tc.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/avr-gcc.tar.bz2" "$AVR_GCC_URL"
+          echo "$AVR_GCC_SHA256  $RUNNER_TEMP/avr-gcc.tar.bz2" | sha256sum -c -
+          tar -xjf "$RUNNER_TEMP/avr-gcc.tar.bz2"
+      - name: Build the firmware
+        run: |
+          export PATH="$PWD/avr/bin:$PATH"
+          avr-gcc --version | head -1
+          mkdir -p out
+          # Uno (ATmega328P: the Raspberry Pi boards) and Mega (ATmega2560),
+          # each standard and Japan.
+          for mega in 0 1; do for japan in 0 1; do
+            name=multimode-host
+            if [ "$mega" = 1 ]; then name=$name-mega; fi
+            if [ "$japan" = 1 ]; then name=$name-japan; fi
+            make -C firmware clean
+            make -C firmware multimode-host MEGA=$mega JAPAN=$japan
+            cp firmware/multimode-host.hex out/$name.hex
+          done; done
+      - name: Native tests
+        run: make -C firmware test
+      - uses: actions/upload-artifact@v7
+        with:
+          name: firmware
+          path: out/
+          retention-days: 7
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: firmware
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: firmware
+          path: art
+      - name: Collect
+        run: |
+          mkdir rel
+          for f in art/multimode-host*.hex; do
+            b=$(basename "$f" .hex)
+            cp "$f" "rel/dvmega-multimode-${GITHUB_REF_NAME}${b#multimode-host}.hex"
+          done
+          (cd rel && sha256sum * > SHA256SUMS)
+          cat rel/SHA256SUMS
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            # The tag was moved: replace the images, keep the release notes.
+            gh release upload "$GITHUB_REF_NAME" rel/* -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" rel/* -R "$GITHUB_REPOSITORY" \
+              --title "DVMEGA-Multimode $GITHUB_REF_NAME" --generate-notes
+          fi

@@ -1,6 +1,6 @@
 #pragma once
 #include <stdint.h>
-// Timer0 at F_CPU/8: one tick = 0.5 us at 16 MHz. Candidate budget is
+// Timer0 at F_CPU/8: one tick = 0.5 us at 16 MHz. The budget is
 // measured from the first timer sample in the ISR, NOT the external edge.
 // Allow for interrupt entry and the subsequent checked latch operation.
 // Must be confirmed on a scope; interrupt latency is not bounded here.

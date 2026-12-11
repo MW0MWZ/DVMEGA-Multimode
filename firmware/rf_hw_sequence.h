@@ -8,8 +8,7 @@
 #else
 #define RF_SHORT_ATOMIC if(true)
 #endif
-// Candidate physical transaction sequence, deliberately NOT connected to the
-// full modem. Caller must serialize foreground stages vs edge commits; do not
+// The ADF7021 register transaction sequence. Caller must serialize foreground stages vs edge commits; do not
 // hold all interrupts off across a shift. No CE mapping established.
 // Fault request is a latch-inhibit, not electrical shutdown. The foreground
 // must execute shutdown() promptly; no RF clock is required for that operation.

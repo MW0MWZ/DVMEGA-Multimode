@@ -1,7 +1,7 @@
 #pragma once
 #include "rf_edge.h"
 // Shared event dispatcher: caller handles fault recovery and receive sampling.
-// Pins::rxDelay checks the candidate timing budget, not a measured external-edge deadline.
+// Pins::rxDelay checks the timing budget, not a measured external-edge deadline.
 template<class Pins,class Hardware>
 bool dispatchRfTransition(Hardware& hw,uint8_t ev,bool bit,bool four,bool invertTX=false){
  if(ev&RfEdge::FAULT)return false;
