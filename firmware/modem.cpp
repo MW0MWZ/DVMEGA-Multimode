@@ -218,11 +218,15 @@ static uint32_t le(const uint8_t*p){return uint32_t(p[0])|(uint32_t(p[1])<<8)|(u
 // SET_MODE. MMDVMHost selects POCSAG (6) before each page and idle when its
 // mode hang ends, which can be while pages are still going out. As MMDVM_HS,
 // both are accepted: the data command starts POCSAG, and queued pages finish
-// before the modem returns to idle by itself.
+// before the modem returns to idle by itself. A change while a stream is
+// being received is accepted too, as MMDVM_HS: the host asked for it (its mode
+// hang can end as a stream starts), and refusing it would leave the modem in
+// the old mode, not scanning, while the host is idle. Only a change while the
+// radio is still sending is refused: the modes share their TX buffers.
 static uint8_t setMode(const uint8_t*p,uint8_t n){uint8_t m=p[0];
  if(n!=1||!configured||!allowed(m,enabled)||(m==6&&!pocReg))return 4;
  if(mode==6&&(m==0||m==6))return 0;
- if(m!=mode||m==6){if(txBusy()||decoded)return 5;if(m==6){if(modemHostMode())select(0);}else select(m);}
+ if(m!=mode||m==6){if(txBusy())return 5;if(m==6){if(modemHostMode())select(0);}else select(m);}
  else if(m)scanning=false;
  return 0;}
 // dPMR (MMDVM_HS with dPMR): enabled by bit 0 of byte 23, its TX level in
