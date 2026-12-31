@@ -132,7 +132,13 @@ static void statusLights(uint16_t ms){
  if(tx)on=period;else if(rx)on=500;else if(!p||(p==1&&!host.ready())){period=100;on=25;}
  statusLED(ms%period<on);
 }
-static void advanceRF(uint16_t now){if(seenGeneration!=modemRFGeneration())retune(now);if(settling&&uint16_t(now-settleSince)>=50){for(;planIndex<RX_PLAN_WORDS;planIndex++)if(!writeWord(plan[planIndex])){settling=false;return;}settling=false;
+// How long the part-written plan must sit before the rest goes out. R6 bit 4
+// is IF_FINE_CAL: with it the IF filter calibration takes 5.2 ms, without it
+// the coarse pass alone takes 0.2 ms (ADF7021 Table 21). The VCO wants 0.7 ms
+// either way and R0, which needs it, is not written until this is over. The ms
+// clock counts whole milliseconds, so N here guarantees only N-1 of them.
+static uint8_t settleMs(){return (plan[3]&0x10)?8:3;}
+static void advanceRF(uint16_t now){if(seenGeneration!=modemRFGeneration())retune(now);if(settling&&uint16_t(now-settleSince)>=settleMs()){for(;planIndex<RX_PLAN_WORDS;planIndex++)if(!writeWord(plan[planIndex])){settling=false;return;}settling=false;
  if(uart.quarantined()||shutdownPending||!bus.beginRX(plan[5],plan[6],[](){return !uart.quarantined()&&!shutdownPending;}))return;
  startRX();}}
 // Stock's boot probe for the VHF radio (0x418C-0x41D4): set it receiving
