@@ -51,6 +51,10 @@ jobs:
         run: |
           export PATH="$PWD/avr/bin:$PATH"
           avr-gcc --version | head -1
+          # On a tag the firmware reports that version, without the leading v.
+          case "$GITHUB_REF" in
+          refs/tags/v*) export FW_VERSION=${GITHUB_REF_NAME#v} ;;
+          esac
           mkdir -p out
           # Uno (ATmega328P: the Raspberry Pi boards) and Mega (ATmega2560),
           # each standard and Japan.
@@ -98,6 +102,8 @@ jobs:
             # The tag was moved: replace the images, keep the release notes.
             gh release upload "$GITHUB_REF_NAME" rel/* -R "$GITHUB_REPOSITORY" --clobber
           else
+            # A hyphen in the tag (v1.6.5-rc1) marks a pre-release.
+            case "$GITHUB_REF_NAME" in *-*) pre=--prerelease ;; *) pre= ;; esac
             gh release create "$GITHUB_REF_NAME" rel/* -R "$GITHUB_REPOSITORY" \
-              --title "DVMEGA-Multimode $GITHUB_REF_NAME" --generate-notes
+              --title "DVMEGA-Multimode $GITHUB_REF_NAME" --generate-notes $pre
           fi

@@ -24,12 +24,17 @@ PROTO = DStarRX.cpp DStarTX.cpp DMRDMORX.cpp DMRDMOTX.cpp DMRSlotType.cpp YSFRX.
 MODEM = rf_profile.cpp modem.cpp $(PROTO)
 RF = adf_rx_plan.cpp $(MODEM)
 
+# The version the firmware reports; CI sets it from the release tag. Unset,
+# modem.cpp supplies the default.
+FW_VERSION ?=
+FW_FLAG = $(if $(FW_VERSION),-DFW_VERSION='"$(FW_VERSION)"')
+
 # Commit ID and date for the image's description (zeros without git).
 GITVERSION ?= $(or $(shell git -c safe.directory='*' rev-parse --short=7 HEAD 2>/dev/null),0000000)
 GITDATE ?= $(or $(shell git -c safe.directory='*' log -1 --format=%cd --date=format:%Y%m%d 2>/dev/null),00000000)
 
 multimode-host:
-	$(AVR_PREFIX)g++ -I. -mmcu=$(MCU) -DF_CPU=16000000UL -DGITVERSION='"$(GITVERSION)"' -DGITDATE='"$(GITDATE)"' $(REGION_FLAGS) -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(RF) rf_tx_plan.cpp radio.cpp -Wl,--gc-sections,-Map=$@.map $(FLASH_LIMIT) -o $@.elf
+	$(AVR_PREFIX)g++ -I. -mmcu=$(MCU) -DF_CPU=16000000UL -DGITVERSION='"$(GITVERSION)"' -DGITDATE='"$(GITDATE)"' $(FW_FLAG) $(REGION_FLAGS) -std=gnu++11 -Os -flto -ffunction-sections -fdata-sections -fno-exceptions -fno-rtti -Wall -Wextra $(RF) rf_tx_plan.cpp radio.cpp -Wl,--gc-sections,-Map=$@.map $(FLASH_LIMIT) -o $@.elf
 	$(AVR_PREFIX)size -C --mcu=$(MCU) $@.elf
 	$(AVR_PREFIX)objcopy -O ihex -R .eeprom $@.elf $@.hex
 	$(if $(filter 1,$(MEGA)),,$(STACK_CHECK))

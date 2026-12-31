@@ -52,7 +52,9 @@ static uint8_t input[255],pos=0,len=0;
 static uint8_t proto=0;
 static bool dvFrame=false;
 uint8_t modemProtocol(){return proto;}
+#ifndef FW_VERSION
 #define FW_VERSION "1.6.4"
+#endif
 #if defined(__AVR_ATmega2560__)
 #define BOARD_NAME " Mega"
 #else
